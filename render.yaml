@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: medicalimaging
+    runtime: docker
+    plan: free
+    repo: https://github.com/kkrafvyn/medicalimaging
+    branch: main
+    dockerfilePath: ./Dockerfile.api
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: MEDICAL_API_TOKEN
+        generateValue: true
