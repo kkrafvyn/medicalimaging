@@ -5,6 +5,7 @@ services:
     plan: free
     repo: https://github.com/kkrafvyn/medicalimaging
     branch: main
+    autoDeployTrigger: 'off'
     dockerfilePath: ./Dockerfile.api
     dockerContext: .
     healthCheckPath: /health

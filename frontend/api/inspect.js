@@ -1,4 +1,4 @@
-import { backendUrl, json, readBody, MAX_BYTES } from './_backend.js';
+import { backendUrl, json, readBody, MAX_BYTES, waitForBackend } from './_backend.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -16,8 +16,11 @@ export default async function handler(req, res) {
   if (!['image/png', 'image/jpeg'].includes(type)) return json(res, 415, { error: 'Choose a PNG or JPEG image.' });
   try {
     const data = await readBody(req);
-    const response = await fetch(`${backendUrl()}/v1/images/inspect`, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(55000),
+    const deadline = Date.now() + 55000;
+    const base = backendUrl();
+    await waitForBackend(base, deadline - 5000);
+    const response = await fetch(`${base}/v1/images/inspect`, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
       headers: { 'Content-Type': type, Authorization: `Bearer ${token}` }, body: data
     });
     if (!response.ok) {

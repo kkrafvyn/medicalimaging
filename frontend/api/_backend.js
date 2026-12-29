@@ -12,6 +12,26 @@ export function json(res, status, data) {
   return res.status(status).json(data);
 }
 
+export async function waitForBackend(base, deadline = Date.now() + 50000) {
+  // Free Render instances can briefly return gateway errors while waking up.
+  // Retry only the read-only health check; never replay an image submission.
+  while (Date.now() < deadline) {
+    try {
+      const health = await fetch(`${base}/health`, {
+        signal: AbortSignal.timeout(Math.min(10000, Math.max(1, deadline - Date.now()))),
+        cache: 'no-store'
+      });
+      if (health.ok) return await health.json();
+      if (![502, 503, 504].includes(health.status)) throw new Error('Backend health check failed');
+    } catch (error) {
+      if (error.message === 'Backend health check failed') throw error;
+    }
+    if (deadline - Date.now() < 2000) break;
+    await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+  throw new Error('Backend wake-up timed out');
+}
+
 export async function readBody(req) {
   const length = Number(req.headers['content-length'] || 0);
   if (length > MAX_BYTES) throw new Error('too_large');

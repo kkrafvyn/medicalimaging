@@ -2,7 +2,7 @@ name: Verify and deploy research backend
 on:
   push:
     branches: [main]
-    paths: ['api/**', 'requirements-api.txt', 'Dockerfile.api', '.github/workflows/deploy-render.yml', 'tests/test_api.py']
+    paths: ['api/**', 'requirements-api.txt', 'Dockerfile.api', 'render.yaml', '.github/workflows/deploy-render.yml', 'tests/test_api.py']
   workflow_dispatch:
 permissions:
   contents: read
