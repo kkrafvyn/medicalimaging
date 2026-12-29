@@ -1,1 +1,60 @@
-{"models": [], "training_available": false}
+{
+  "models": [
+    {
+      "model_id": "pneumoniamnist-mlp-28",
+      "name": "Chest X-ray research baseline",
+      "version": "20261229T083933Z",
+      "architecture": "numpy_mlp_784_64_2",
+      "device": "CPU",
+      "region": "chest",
+      "modality": "pediatric frontal chest X-ray",
+      "task": "single_label",
+      "class_ids": [
+        "normal",
+        "pneumonia"
+      ],
+      "dataset_id": "pneumoniamnist",
+      "description": "A locally trained, low-resolution pediatric chest X-ray benchmark. Whole-image classification only; no lesion localization.",
+      "checkpoint_sha256": "7de6d49b8a4dae7fdbc76bdd8725040931a9678d1e0010ee6762eb6a30b50bc9",
+      "checkpoint": "weights.npz",
+      "source_sha256": "e1792d3f03751cb101e99f19a63b3c1941436c988665f47853417b05be250cd8",
+      "source_reference": "https://github.com/MedMNIST/MedMNIST/blob/main/medmnist/info.py",
+      "license": "CC BY 4.0",
+      "evaluation": {
+        "split": "held-out benchmark test",
+        "metrics": {
+          "accuracy": 0.8573717948717948,
+          "balanced_accuracy": 0.8141025641025641,
+          "sensitivity": 0.9871794871794872,
+          "specificity": 0.6410256410256411,
+          "confusion_matrix": [
+            [
+              150,
+              84
+            ],
+            [
+              5,
+              385
+            ]
+          ],
+          "samples": 624
+        },
+        "selection": "checkpoint and threshold selected on validation balanced accuracy",
+        "best_epoch": 16,
+        "threshold": 0.625
+      },
+      "patient_split_verified": false,
+      "evaluation_reviewed": false,
+      "research_enabled": false,
+      "clinical_enabled": false,
+      "limitations": [
+        "28 \u00d7 28 pediatric benchmark only; not validated on arbitrary uploads.",
+        "Patient-level split independence is unverified; exact pixel duplicates were quarantined.",
+        "No body-region detection, lesion localization, calibration, or clinical validation.",
+        "Model output is disabled pending independent review."
+      ],
+      "release_url": "https://github.com/kkrafvyn/medicalimaging/releases/tag/research-pneumoniamnist-mlp-28-20261229T083933Z"
+    }
+  ],
+  "training_available": false
+}
