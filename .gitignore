@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+.vercel/
+.env*
+!.env.example
+local-data/
+local-runs/
+*.npz
+*.pt
+*.pth
+*.onnx

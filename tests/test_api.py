@@ -7,6 +7,13 @@ from api.app import app
 class APITests(unittest.TestCase):
     def test_health(self):
         self.assertEqual(TestClient(app).get("/health").status_code,200)
+    def test_model_inventory_does_not_enable_inference(self):
+        client=TestClient(app)
+        inventory=client.get("/v1/models")
+        self.assertEqual(inventory.status_code,200)
+        self.assertFalse(inventory.json()["clinical_use"])
+        self.assertFalse(inventory.json()["training_available"])
+        self.assertFalse(client.get("/v1/capabilities").json()["inference_available"])
     def test_inspection(self):
         b=io.BytesIO();Image.new("RGB",(16,16)).save(b,format="PNG")
         client=TestClient(app)

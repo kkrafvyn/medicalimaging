@@ -6,7 +6,15 @@ def health():
     return {"status":"ok","research_only":True,"clinical_use":False}
 @app.get("/v1/capabilities")
 def capabilities():
-    return {"tasks":["single_label","multi_label","segmentation","detection","instance_segmentation","multimodal_classification"],"inference_available":False,"reason":"Reviewed model deployment required"}
+    return {"tasks":["single_label","multi_label","segmentation","detection","instance_segmentation","multimodal_classification"],"inference_available":False,"anatomy_identification_available":False,"localization_available":False,"reason":"Reviewed model deployment required"}
+
+@app.get("/v1/models")
+def model_status():
+    """Publish non-sensitive evaluation receipts, never enable a model from a receipt."""
+    import json
+    from pathlib import Path
+    data=json.loads((Path(__file__).parent/"data"/"model-status.json").read_text(encoding="utf-8"))
+    return {"models":data.get("models",[]),"training_available":False,"research_only":True,"clinical_use":False}
 
 from fastapi import Depends, Request, HTTPException
 from api.security import authorize

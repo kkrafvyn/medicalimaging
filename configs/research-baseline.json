@@ -1,0 +1,17 @@
+{
+  "dataset_id": "pneumoniamnist",
+  "url": "https://zenodo.org/records/10519652/files/pneumoniamnist.npz?download=1",
+  "md5": "28209eda62fecd6e6a2d98b1501bb15f",
+  "license": "CC BY 4.0",
+  "source_reference": "https://github.com/MedMNIST/MedMNIST/blob/main/medmnist/info.py",
+  "class_ids": ["normal", "pneumonia"],
+  "region": "chest",
+  "modality": "pediatric frontal chest X-ray",
+  "input_size": 28,
+  "hidden_units": 64,
+  "epochs": 24,
+  "patience": 6,
+  "batch_size": 128,
+  "learning_rate": 0.001,
+  "seed": 42
+}
