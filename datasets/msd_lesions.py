@@ -70,7 +70,7 @@ class RemoteTar:
 
     def header(self, offset):
         if not self.block_start <= offset <= self.block_start + len(self.block) - 512:
-            self.block_start, self.block = offset, self.read_range(offset, min(4096, self.size-offset))
+            self.block_start, self.block = offset, self.read_range(offset, min(getattr(self,'index_block',4096), self.size-offset))
         start = offset-self.block_start
         return self.block[start:start+512]
 
@@ -92,6 +92,7 @@ class RemoteTar:
             if not any(block):
                 break
             info = tarfile.TarInfo.frombuf(block, 'utf-8', 'strict')
+            self.index_block=262144 if '/labelsTr/' in info.name else 4096
             name = str(PurePosixPath(info.name))
             if info.isfile() and '..' not in PurePosixPath(name).parts and not name.startswith('/'):
                 members[name] = {'offset': offset+512, 'size': info.size}
@@ -144,13 +145,14 @@ class RemoteTar:
                     if info.name.startswith(self.name+'/'):
                         offset+=relative;seeded=True;break
                 if not seeded:offset+=len(block)
-            block_start=-1;block=b''
+            block_start=-1;block=b'';read_size=4096
             while offset+512<=self.size and offset<end:
                 if not block_start<=offset<=block_start+len(block)-512:
-                    block_start=offset;block=self.read_range(offset,min(4096,self.size-offset))
+                    block_start=offset;block=self.read_range(offset,min(read_size,self.size-offset))
                 header=block[offset-block_start:offset-block_start+512]
                 if not any(header):break
                 info=tarfile.TarInfo.frombuf(header,'utf-8','strict');name=str(PurePosixPath(info.name))
+                read_size=262144 if '/labelsTr/' in name else 4096
                 if info.isfile() and '..' not in PurePosixPath(name).parts and name.startswith(self.name+'/'):
                     members[name]={'offset':offset+512,'size':info.size}
                 offset+=512+((info.size+511)//512)*512
