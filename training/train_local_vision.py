@@ -143,15 +143,17 @@ def classification_metrics(y, predicted, nclasses):
 
 def train_anatomy(data, out):
     x,y,splits=data['x'],data['y'],data['splits']
+    nclasses=int(y.max())+1
+    class_ids=data.get('class_ids',np.asarray(IMAGE_TYPES[:nclasses]))
     train,val,test=(splits==s for s in ('train','val','test'))
     def evaluate(model):
         scores=probability(x[val],model)
-        m=classification_metrics(y[val], scores.argmax(axis=1), 7)
+        m=classification_metrics(y[val], scores.argmax(axis=1), nclasses)
         return m['balanced_accuracy'], {'validation_accuracy':m['accuracy']}
     model,history=fit(x[train], y[train], evaluate, out/'anatomy.npz', epochs=22,hidden=96,batch=512)
     scores=probability(x[val],model); prediction=scores.argmax(axis=1)
     thresholds=[]
-    for label in range(7):
+    for label in range(nclasses):
         eligible=[]
         for threshold in np.linspace(.6,.995,80):
             accepted=(prediction==label)&(scores[:,label]>=threshold)
@@ -159,12 +161,12 @@ def train_anatomy(data, out):
                 eligible.append(float(threshold))
         thresholds.append(min(eligible) if eligible else 1.01)
     z=(x[train]-model['mean'])/model['scale']
-    centroids=np.array([z[y[train]==i].mean(axis=0) for i in range(7)])
-    radii=np.array([float(np.quantile(np.mean((z[y[train]==i]-centroids[i])**2,axis=1),.99))*1.2 for i in range(7)])
-    model.update({'centroids':centroids,'radii':radii,'thresholds':np.array(thresholds), 'class_ids':np.array(IMAGE_TYPES)})
+    centroids=np.array([z[y[train]==i].mean(axis=0) for i in range(nclasses)])
+    radii=np.array([float(np.quantile(np.mean((z[y[train]==i]-centroids[i])**2,axis=1),.99))*1.2 for i in range(nclasses)])
+    model.update({'centroids':centroids,'radii':radii,'thresholds':np.array(thresholds), 'class_ids':np.array(class_ids)})
     np.savez_compressed(out/'anatomy.npz',**model)
     test_scores=probability(x[test],model); predicted=test_scores.argmax(axis=1)
-    m=classification_metrics(y[test],predicted,7)
+    m=classification_metrics(y[test],predicted,nclasses)
     test_z=(x[test]-model['mean'])/model['scale']
     distance=np.mean((test_z-centroids[predicted])**2,axis=1)
     accepted=(test_scores.max(axis=1)>=np.array(thresholds)[predicted])&(distance<=radii[predicted])
@@ -245,7 +247,7 @@ def train(root,out):
     localization,_=train_localization(data,out);write_json(out/'localization-evaluation.json',localization)
     print('LOCALIZATION COMPLETE',json.dumps(localization),flush=True)
     manifest={'version':datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ'), 'clinical_enabled':False,
-              'evaluation_reviewed':False,'patient_split_verified':False,'image_types':IMAGE_TYPES,
+              'evaluation_reviewed':False,'patient_split_verified':False,'image_types':IMAGE_TYPES[:int(data['y'].max())+1],
               'split_protocol':'Deterministic perceptual-hash-grouped image split; patient independence unverified',
               'source_archives':{name:{**source,'observed_sha256':hashlib.sha256((root/source['filename']).read_bytes()).hexdigest()} for name,source in SOURCES.items()}}
     for task,evaluation,filename in [('anatomy',anatomy,'anatomy.npz'),('localization',localization,'localization.npz')]:

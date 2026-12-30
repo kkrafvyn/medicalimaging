@@ -1,0 +1,6 @@
+# Install CPU torch separately from https://download.pytorch.org/whl/cpu.
+numpy==2.6.0
+Pillow==13.0.0
+nibabel==5.5.0
+onnx==1.24.0
+onnxruntime==1.32.0

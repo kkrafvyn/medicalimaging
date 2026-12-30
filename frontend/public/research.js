@@ -20,6 +20,10 @@ export function mountResearch({state,icon,escapeHtml,feedback}) {
   function clearOverlay(){overlayReady=false;overlay.hidden=true;toggle.hidden=true;overlay.getContext('2d').clearRect(0,0,640,640);}
   function refresh() {
     const capability=state.status?.capabilities||{};
+    const scopes=capability.experimental_localization_scopes||[];
+    const typeLabels={AbdomenCT:'abdomen CT',BreastMRI:'breast MRI',CXR:'chest X-ray',ChestCT:'chest CT',Hand:'hand X-ray',HeadCT:'head CT',ColorectalEndoscopy:'colorectal endoscopy',BrainFLAIR:'brain FLAIR MRI'};
+    const supported=(capability.supported_image_types||[]).map(t=>typeLabels[t]||t).join(', ');
+    const targets=scopes.map(s=>`${s.target} (${typeLabels[s.image_type]||s.image_type})`).join('; ');
     mode.disabled=!capability.experimental_anatomy;
     if(mode.disabled)mode.checked=false;
     if(!state.busy)$('#inspect-label').textContent=mode.checked?'Analyze research image':'Inspect image';
@@ -29,13 +33,13 @@ export function mountResearch({state,icon,escapeHtml,feedback}) {
       rows[1].lastElementChild.className=capability.experimental_anatomy?'ready-text':'muted-text';
     }
     if(rows[2]) {
-      rows[2].lastElementChild.textContent=capability.experimental_localization?'Colorectal only':'Not ready';
+      rows[2].lastElementChild.textContent=capability.experimental_localization?(scopes.length>1?'See coverage':'Limited coverage'):'Not ready';
       rows[2].lastElementChild.className=capability.experimental_localization?'ready-text':'muted-text';
     }
     if(capability.experimental_anatomy) {
-      $('.coverage-note p').textContent='Supported: head CT, hand X-ray, chest CT/X-ray, abdomen CT, breast MRI, and colorectal endoscopy. Candidate masks cover colorectal endoscopy only. Other images may be misclassified.';
+      $('.coverage-note p').textContent=`Recognized image types: ${supported}. Candidate highlighting: ${targets||capability.localization_scope||'not available'}. Other images may be misclassified. Detection is limited to these targets and compatible image preparation.`;
       $('#models-view .notice').textContent='Experimental model outputs are available with explicit opt-in. These are limited research predictions without independent clinical review; model cards state coverage and evaluation limits.';
-      $('.guide-grid article:last-child p').textContent='Experimental mode suggests one of seven trained image types and can overlay coarse polyp candidates in colorectal endoscopy. It does not diagnose disease or highlight lesions in other regions. Unsupported images may be misclassified; confirm the input type.';
+      $('.guide-grid article:last-child p').textContent=`Experimental mode suggests a supported image type. Candidate highlighting covers: ${targets||capability.localization_scope||'not available'}. Brain MRI requires axial FLAIR; CT requires compatible windowing. It does not diagnose disease or detect all abnormalities. Confirm the input type; unsupported images may be misclassified.`;
     }
   }
   mode.addEventListener('change',()=>{clearOverlay();refresh();});
@@ -51,7 +55,7 @@ export function mountResearch({state,icon,escapeHtml,feedback}) {
     if(!state.file||state.synthetic||state.busy)return;
     state.busy=true;const request=++state.request;button.disabled=true;clearOverlay();
     $('#inspect-label').textContent='Running research models…';
-    feedback('Running experimental recognition. Candidate highlighting is available only for supported colorectal endoscopy images.');
+    feedback('Running experimental recognition and any eligible candidate model. Coverage depends on the image type, modality, and published evaluation.');
     try {
       const response=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':state.file.type,'X-Research-Mode':'experimental'},body:state.file,signal:AbortSignal.timeout(60000)});
       const result=await response.json();if(request!==state.request)return;
@@ -62,7 +66,7 @@ export function mountResearch({state,icon,escapeHtml,feedback}) {
       const candidates=localization.status==='candidate'?(localization.boxes||[]).length:0;
       const label=predicted?anatomy.label:'Could not identify';
       const score=predicted&&typeof anatomy.model_score==='number'?`${(anatomy.model_score*100).toFixed(1)}%`:'Not accepted';
-      $('#inspection-results').innerHTML=`<div class="experimental-banner">${icon('flask')}Experimental research output · Confirm the predicted image type.</div><div class="result-grid"><div><span>Predicted image type</span><strong>${escapeHtml(label)}</strong></div><div><span>Model score · not calibrated</span><strong>${score}</strong></div><div><span>Candidate areas</span><strong>${localization.status==='candidate'?candidates:'Not evaluated'}</strong></div></div><p class="result-message">${escapeHtml(localization.status==='candidate'?'Amber marks show coarse polyp candidates from an unvalidated research model. They are not confirmed faulty tissue.':(anatomy.reason||localization.reason||'No localization model is available for this image.'))}</p><ul class="model-limitations">${(result.limitations||[]).map(line=>`<li>${escapeHtml(line)}</li>`).join('')}</ul>`;
+      $('#inspection-results').innerHTML=`<div class="experimental-banner">${icon('flask')}Experimental research output · Confirm the predicted image type.</div><div class="result-grid"><div><span>Predicted image type</span><strong>${escapeHtml(label)}</strong></div><div><span>Model score · not calibrated</span><strong>${score}</strong></div><div><span>Candidate areas</span><strong>${localization.status==='candidate'?candidates:'Not available'}</strong></div></div><p class="result-message">${escapeHtml(localization.status==='candidate'?`Amber marks show ${localization.label||'experimental candidates'}. They are not confirmed faulty tissue.`:(anatomy.reason||localization.reason||'No localization model is available for this image.'))}</p><ul class="model-limitations">${(result.limitations||[]).map(line=>`<li>${escapeHtml(line)}</li>`).join('')}</ul>`;
       $('#results-section').hidden=false;
       if(localization.status==='candidate'&&localization.mask_png_base64) {
         const mask=new Image();

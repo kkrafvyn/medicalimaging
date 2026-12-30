@@ -11,14 +11,14 @@ import numpy as np
 from api.research_vision import probability,anatomy_distance
 
 
-def calibrate(run,data_root):
+def calibrate(run,data_root,data_filename='vision-prepared-v1.npz'):
     with np.load(run/'anatomy.npz',allow_pickle=False) as source:model={k:source[k] for k in source.files}
-    with np.load(data_root/'vision-prepared-v1.npz',allow_pickle=False) as data:
+    with np.load(data_root/data_filename,allow_pickle=False) as data:
         train=data['splits']=='train';test=data['splits']=='test'
         x,y=data['x'][train],data['y'][train]
         hidden=np.maximum(((x-model['mean'])/model['scale'])@model['w1']+model['b1'],0)
         centers=[];inverses=[];radii=[]
-        for index in range(7):
+        for index in range(len(model['class_ids'])):
             values=hidden[y==index];center=values.mean(axis=0)
             covariance=np.cov(values,rowvar=False)
             regularization=max(.001,.01*np.trace(covariance)/covariance.shape[0])

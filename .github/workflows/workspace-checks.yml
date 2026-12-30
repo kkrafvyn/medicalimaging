@@ -2,9 +2,9 @@ name: Workspace and research benchmark checks
 on:
   push:
     branches: [main]
-    paths: ['frontend/**', 'api/research_vision.py', 'training/train*.py', 'datasets/research_sources.py', 'tests/test_research*.py', '.github/workflows/workspace-checks.yml']
+    paths: ['frontend/**', 'api/research*.py', 'api/artifacts/**', 'training/**', 'datasets/msd_lesions.py', 'datasets/research_sources.py', 'tests/test_research*.py', '.github/workflows/workspace-checks.yml']
   pull_request:
-    paths: ['frontend/**', 'api/research_vision.py', 'training/train*.py', 'tests/test_research*.py']
+    paths: ['frontend/**', 'api/research*.py', 'api/artifacts/**', 'training/**', 'tests/test_research*.py']
 permissions:
   contents: read
 jobs:
@@ -27,3 +27,4 @@ jobs:
       - run: pip install -r requirements-api.txt
       - run: python -m unittest discover -s tests -p test_research_baseline.py -v
       - run: python -m unittest discover -s tests -p test_research_vision.py -v
+      - run: python -m unittest discover -s tests -p test_research_lesions.py -v

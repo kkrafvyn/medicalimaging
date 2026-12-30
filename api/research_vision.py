@@ -13,12 +13,13 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter, ImageOps
 
-IMAGE_TYPES = ['AbdomenCT', 'BreastMRI', 'CXR', 'ChestCT', 'Hand', 'HeadCT', 'ColorectalEndoscopy']
+IMAGE_TYPES = ['AbdomenCT', 'BreastMRI', 'CXR', 'ChestCT', 'Hand', 'HeadCT', 'ColorectalEndoscopy', 'BrainFLAIR']
 TYPE_INFO = {
     'AbdomenCT': ('abdomen', 'Abdominal CT'), 'BreastMRI': ('breast', 'Breast MRI'),
     'CXR': ('chest', 'Chest X-ray'), 'ChestCT': ('chest', 'Chest CT'),
     'Hand': ('upper_limb', 'Hand X-ray'), 'HeadCT': ('head', 'Head CT'),
     'ColorectalEndoscopy': ('colorectal', 'Colorectal endoscopy'),
+    'BrainFLAIR': ('brain', 'Brain FLAIR MRI'),
 }
 
 
@@ -59,6 +60,21 @@ def probability(x, weights):
     logits -= logits.max(axis=1, keepdims=True)
     exp = np.exp(logits)
     return exp / exp.sum(axis=1, keepdims=True)
+
+
+def pixel_features_v2(image,size=128):
+    """Higher-resolution colour, texture and image-relative context for CPU baselines."""
+    image=oriented_rgb(image).resize((size,size),Image.Resampling.BILINEAR)
+    rgb=np.asarray(image,dtype=np.float32)/255
+    mean=rgb.mean(axis=(0,1));std=np.maximum(rgb.std(axis=(0,1)),.08)
+    fields=[pixel_features(image,size).reshape(size,size,-1),
+            np.broadcast_to(mean,rgb.shape),np.broadcast_to(std,rgb.shape),(rgb-mean)/std]
+    squared=Image.fromarray(np.uint8(rgb**2*255))
+    for radius in (2,8,16):
+        local=np.asarray(image.filter(ImageFilter.BoxBlur(radius)),dtype=np.float32)/255
+        second=np.asarray(squared.filter(ImageFilter.BoxBlur(radius)),dtype=np.float32)/255
+        fields.append(np.sqrt(np.maximum(second-local**2,0)))
+    return np.concatenate(fields,axis=2).reshape(size*size,-1).astype(np.float32)
 
 
 def anatomy_distance(x, model, indices):
@@ -130,10 +146,16 @@ def load_models():
 def availability():
     try:
         bundle = load_models()
+        from api.research_lesions import enabled_models
+        lesions=enabled_models()
+        scopes=[{'image_type':m['image_type'],'target':m['target']} for m in lesions]
+        if not any(s['image_type']=='ColorectalEndoscopy' for s in scopes) and bundle and 'localization' in bundle[1]:
+            scopes.append({'image_type':'ColorectalEndoscopy','target':'Polyp'})
         return {'experimental_anatomy': bool(bundle and 'anatomy' in bundle[1]),
-                'experimental_localization': bool(bundle and 'localization' in bundle[1]),
+                'experimental_localization': bool(scopes),
                 'supported_image_types': bundle[0].get('image_types', []) if bundle else [],
-                'localization_scope': 'Candidate polyp masks in colorectal endoscopy only'}
+                'experimental_localization_scopes':scopes,
+                'localization_scope': '; '.join(s['image_type']+': '+s['target'] for s in scopes)}
     except (ValueError, OSError, KeyError):
         return {'experimental_anatomy': False, 'experimental_localization': False, 'supported_image_types': []}
 
@@ -184,25 +206,34 @@ def analyze(image):
         return result
     region, display = TYPE_INFO[label]
     result['anatomy'].update({'region': region, 'label': display})
+    from api.research_lesions import localize
+    candidate=localize(image,label)
+    if candidate is not None:
+        result['localization']=candidate
+        result['limitations']+=candidate.pop('limitations',[])
+        return result
     if label != 'ColorectalEndoscopy' or 'localization' not in models:
         result['localization']['reason'] = 'No localization model is available for this image type'
         return result
     segmenter = models['localization']
-    score_map = probability(pixel_features(image), segmenter)[:, 1].reshape(64, 64)
+    size=int(segmenter.get('input_size',64))
+    if size not in (64,128):raise ValueError('Unsupported model mask size')
+    features=pixel_features_v2(image,size) if int(segmenter.get('feature_version',1))==2 else pixel_features(image,size)
+    score_map = probability(features, segmenter)[:, 1].reshape(size, size)
     mask, boxes = clean_mask(score_map >= float(segmenter['threshold']))
     # A grossly large mask is not a trustworthy localization for this small model.
     if mask.mean() < .003 or mask.mean() > .65:
         result['localization'] = {'status': 'abstained', 'reason': 'No stable candidate mask at the validation-selected threshold'}
         return result
-    rgba = np.zeros((64, 64, 4), dtype=np.uint8)
+    rgba = np.zeros((size, size, 4), dtype=np.uint8)
     rgba[mask] = [246, 171, 63, 110]
     buffer = io.BytesIO()
     Image.fromarray(rgba).save(buffer, format='PNG')
     result['localization'] = {'status': 'candidate', 'label': 'Experimental polyp candidate',
                               'mask_png_base64': base64.b64encode(buffer.getvalue()).decode('ascii'),
-                              'mask_width': 64, 'mask_height': 64, 'boxes': boxes,
+                              'mask_width': size, 'mask_height': size, 'boxes': boxes,
                               'area_fraction': float(mask.mean()),
                               'threshold': float(segmenter['threshold'])}
     result['limitations'] += ['Localization was trained on polyp-positive colonoscopy images only; normal-image specificity is unmeasured.',
-                                'The 64x64 mask is a coarse research candidate, not a verified lesion boundary.']
+                                f'The {size}x{size} mask is a coarse research candidate, not a verified lesion boundary.']
     return result
