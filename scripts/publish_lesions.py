@@ -57,6 +57,15 @@ def publish(runs,data_root,tasks):
         manifest['models']=[m for m in manifest['models'] if m['model_id']!=entry['model_id']]+[entry]
         shutil.copy2(weights,ARTIFACTS/weights.name)
         evaluations.append((task,evaluation,entry))
+        if task!='polyp':
+            task_folders={'brain':'Task01_BrainTumour','chest':'Task06_Lung','abdomen':'Task08_HepaticVessel'}
+            cohort=json.loads((data_root/'msd'/task_folders[task]/'cohort.json').read_text())
+            metadata=cohort['source_metadata']
+            provenance={'reference':cohort['reference'],'citation':cohort['citation'],'license':cohort['license'],
+                        'source_metadata':{k:metadata.get(k) for k in ('name','description','reference','licence','release','modality','labels')},
+                        'split_protocol':cohort['split_protocol'],'coverage':cohort['coverage'],
+                        'cases':[{k:r[k] for k in ('case_id','split','image_source','mask_source')} for r in cohort['records']]}
+            provenance_path=release_files/(task+'-source-provenance.json');write(provenance_path,provenance);assets.append(str(provenance_path))
         for source,name in [(run/'evaluation.json',task+'-evaluation.json'),(run/'history.json',task+'-history.json')]:
             shutil.copy2(source,release_files/name);assets.append(str(release_files/name))
         assets.append(str(weights))

@@ -145,7 +145,11 @@ def train_anatomy(data, out):
     x,y,splits=data['x'],data['y'],data['splits']
     nclasses=int(y.max())+1
     class_ids=data.get('class_ids',np.asarray(IMAGE_TYPES[:nclasses]))
+    if len(class_ids)!=nclasses or not np.array_equal(np.unique(y),np.arange(nclasses)):
+        raise ValueError('Image-type coverage does not match the labelled training classes')
     train,val,test=(splits==s for s in ('train','val','test'))
+    if any(np.bincount(y[partition],minlength=nclasses).min()<10 for partition in (train,val,test)):
+        raise ValueError('Each image type needs at least ten labelled examples in every split')
     def evaluate(model):
         scores=probability(x[val],model)
         m=classification_metrics(y[val], scores.argmax(axis=1), nclasses)
