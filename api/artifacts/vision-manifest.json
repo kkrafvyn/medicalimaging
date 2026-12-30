@@ -1,5 +1,5 @@
 {
-  "version": "20261230T014308Z",
+  "version": "20261230T091145Z",
   "clinical_enabled": false,
   "evaluation_reviewed": false,
   "patient_split_verified": false,
@@ -136,27 +136,37 @@
   },
   "localization": {
     "file": "localization.npz",
-    "sha256": "0e79acd9f89fcee64fc7812ea2d5db6d7c1b4c841fc33846f78e33103ce9537c",
     "metrics": {
-      "mean_dice": 0.5265009701372357,
-      "median_dice": 0.5657894740923031,
-      "mean_iou": 0.39667468218426466,
+      "mean_dice": 0.5478539752137095,
+      "median_dice": 0.5913916232781904,
+      "mean_iou": 0.41640664489922863,
       "samples": 159
     },
     "validation": {
-      "mean_dice": 0.5180102828255431,
-      "median_dice": 0.5273860283609755,
-      "mean_iou": 0.3876025272925423,
+      "mean_dice": 0.5404610230851272,
+      "median_dice": 0.576692030521287,
+      "mean_iou": 0.40514516542959,
       "samples": 147
     },
-    "spatial_prior_baseline": {
-      "mean_dice": 0.40159562996936715,
-      "median_dice": 0.41496259380799866,
-      "mean_iou": 0.2766809753718339,
+    "previous_deployed_same_grid": {
+      "mean_dice": 0.5241004084252728,
+      "median_dice": 0.5666540069185997,
+      "mean_iou": 0.39403790710619724,
       "samples": 159
     },
-    "threshold": 0.7,
-    "epochs": 22,
-    "experimental_enabled": true
+    "threshold": 0.7000000000000001,
+    "epochs": 16,
+    "input_size": 128,
+    "feature_version": 2,
+    "architecture": "NumPy texture MLP 46-192-2",
+    "clinical_enabled": false,
+    "evaluation_reviewed": false,
+    "experimental_enabled": true,
+    "sha256": "cc9fb191a2ee097ff0fec02b7142a242d5317d8e7b4082eb16cdf6c0e7ac9272",
+    "limitations": [
+      "Polyp-positive Kvasir-SEG only; no normal-image specificity evaluation.",
+      "Perceptual-group split, patient independence unverified.",
+      "Not clinically validated."
+    ]
   }
 }

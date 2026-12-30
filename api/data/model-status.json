@@ -168,7 +168,7 @@
       "architecture": "numpy_mlp",
       "device": "CPU",
       "description": "Supervised 64x64 polyp candidate masks; no normal-image specificity evaluation.",
-      "experimental_enabled": true,
+      "experimental_enabled": false,
       "evaluation_reviewed": false,
       "clinical_enabled": false,
       "research_enabled": false,
@@ -186,6 +186,46 @@
         "Independent clinical review is absent. Patient-level independence is unverified.",
         "Coverage is limited to the model card; unsupported inputs may be misclassified."
       ]
+    },
+    {
+      "model_id": "local-polyp-texture-v2",
+      "name": "Colorectal candidate masks \u00b7 texture v2",
+      "version": "20261230T091145Z",
+      "architecture": "NumPy texture MLP 46-192-2",
+      "task": "localization",
+      "region": "colorectal",
+      "device": "CPU",
+      "description": "128px polyp candidates with a measured improvement on the existing image-group test split.",
+      "experimental_enabled": true,
+      "clinical_enabled": false,
+      "research_enabled": false,
+      "evaluation_reviewed": false,
+      "evaluation": {
+        "metrics": {
+          "mean_dice": 0.5478539752137095,
+          "median_dice": 0.5913916232781904,
+          "mean_iou": 0.41640664489922863,
+          "samples": 159
+        },
+        "validation": {
+          "mean_dice": 0.5404610230851272,
+          "median_dice": 0.576692030521287,
+          "mean_iou": 0.40514516542959,
+          "samples": 147
+        },
+        "previous_same_grid": {
+          "mean_dice": 0.5241004084252728,
+          "median_dice": 0.5666540069185997,
+          "mean_iou": 0.39403790710619724,
+          "samples": 159
+        }
+      },
+      "limitations": [
+        "Polyp-positive Kvasir-SEG only; no normal-image specificity evaluation.",
+        "Perceptual-group split, patient independence unverified.",
+        "Not clinically validated."
+      ],
+      "release_url": "https://github.com/kkrafvyn/medicalimaging/releases/tag/research-polyp-texture-20261230T091145Z"
     }
   ],
   "training_available": false
