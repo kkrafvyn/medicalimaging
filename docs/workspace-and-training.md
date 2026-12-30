@@ -1,12 +1,14 @@
 # One workspace, Vercel frontend, Render backend
 
+See [local lesion training](local-lesion-training.md) for the published polyp improvement and the pending brain/chest/abdomen CPU training queue.
+
 ## Experimental recognition and candidate highlighting
 
 The workspace now includes an explicit **Experimental model analysis** checkbox. With it enabled, **Analyze research image** calls a separate authenticated research endpoint. It does not enable or bypass the existing reviewed inference router. All outputs explicitly disable clinical use.
 
 The locally trained image-type classifier covers AbdomenCT, BreastMRI, CXR, ChestCT, Hand X-ray, HeadCT, and ColorectalEndoscopy. This is limited dataset-based image-type recognition, not universal body-part recognition. It does not cover leg images, brain MRI, arbitrary views, or every modality. Notes and region selections are user context and do not force the prediction.
 
-An experimental polyp candidate mask is available only for recognized colorectal endoscopy. It was trained against actual Kvasir-SEG segmentation annotations. It does not produce faulty-area masks for other regions. The 64x64 mask is a coarse research candidate, and normal-image specificity is unmeasured because the segmentation dataset contains polyp-positive images only.
+An experimental polyp candidate mask is available only for recognized colorectal endoscopy. It was trained against actual Kvasir-SEG segmentation annotations. It does not produce faulty-area masks for other regions. The current 128x128 texture mask is a coarse research candidate, and normal-image specificity is unmeasured because the segmentation dataset contains polyp-positive images only.
 
 Blank/low-detail images and inputs outside the learned acceptance range can produce an abstention. The guard uses regularized within-class distances in learned features and thresholds fitted on training/validation data. Unknown-image rejection is not guaranteed; model scores are not calibrated clinical probabilities.
 

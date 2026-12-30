@@ -100,9 +100,18 @@ def train(task,root,out,epochs):
     model=TinyUNet();optimizer=torch.optim.AdamW(model.parameters(),lr=.001,weight_decay=1e-4)
     scheduler=torch.optim.lr_scheduler.CosineAnnealingLR(optimizer,T_max=epochs,eta_min=.00005)
     best_score=-1;best=None;stale=0;history=[]
+    resume=out/'resume-checkpoint.pt';first_epoch=1
+    code_hash=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    if resume.exists():
+        saved=torch.load(resume,weights_only=True,map_location='cpu')
+        if saved['task']!=task or saved['code_hash']!=code_hash or saved['epochs_target']!=epochs:
+            raise ValueError('Resume checkpoint does not match this training configuration')
+        model.load_state_dict(saved['model']);optimizer.load_state_dict(saved['optimizer']);scheduler.load_state_dict(saved['scheduler'])
+        best,best_score,stale,history=saved['best'],saved['best_score'],saved['stale'],saved['history']
+        rng.bit_generator.state=saved['numpy_rng'];torch.set_rng_state(saved['torch_rng']);first_epoch=saved['epoch']+1
     positive_fraction=float(masks[train_idx].mean())
     weight=torch.tensor(min(15,max(1,(1-positive_fraction)/max(positive_fraction,1e-6)))*.5)
-    for epoch in range(1,epochs+1):
+    for epoch in range(first_epoch,epochs+1):
         started=time.monotonic();model.train();losses=[]
         order=rng.permutation(train_idx)
         for start in range(0,len(order),8):
@@ -126,6 +135,10 @@ def train(task,root,out,epochs):
             best_score=score;best=copy.deepcopy(model.state_dict());stale=0
             torch.save({'state_dict':best,'epoch':epoch,'task':task},out/'training-checkpoint.pt')
         else:stale+=1
+        checkpoint={'task':task,'code_hash':code_hash,'epochs_target':epochs,'epoch':epoch,'model':model.state_dict(),
+                    'optimizer':optimizer.state_dict(),'scheduler':scheduler.state_dict(),'best':best,'best_score':best_score,
+                    'stale':stale,'history':history,'numpy_rng':rng.bit_generator.state,'torch_rng':torch.get_rng_state()}
+        temporary=resume.with_suffix('.partial');torch.save(checkpoint,temporary);temporary.replace(resume)
         if epoch>=12 and stale>=8:break
     model.load_state_dict(best);model.eval()
     maps=predict(model,images[val_idx]);options=[]

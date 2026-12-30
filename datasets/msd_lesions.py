@@ -9,6 +9,7 @@ import io
 import json
 import tarfile
 import time
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 from urllib.request import Request, urlopen
@@ -22,6 +23,7 @@ TASKS = {
                 'target': 'Hepatic tumour (not vessels)', 'mask_labels': [2]},
 }
 REFERENCE = 'https://registry.opendata.aws/msd/'
+RANGE_SLOTS=threading.BoundedSemaphore(6)
 
 
 def save_json(path, value):
@@ -54,7 +56,7 @@ class RemoteTar:
             try:
                 url = self.url + f'?lesion_range={start}-{end}'
                 req = Request(url, headers={'Range': f'bytes={start}-{end}', 'If-Match': self.etag})
-                with urlopen(req, timeout=45) as response:
+                with RANGE_SLOTS, urlopen(req, timeout=45) as response:
                     if response.status != 206 or response.headers.get('Content-Range') != f'bytes {start}-{end}/{self.size}':
                         raise OSError('Unexpected source range response')
                     data = response.read(length + 1)
@@ -100,6 +102,69 @@ class RemoteTar:
         save_json(cache, {'url': self.url, 'etag': self.etag, 'size': self.size, 'members': members})
         return members
 
+    def parallel_index(self,workers=8):
+        """Index independent tar regions; validate seeded headers by magic/checksum.
+
+        Each region begins at its first complete tar header. The preceding region
+        owns the member spanning its boundary, so no source member is lost.
+        """
+        cache=self.root/'archive-index.json'
+        if cache.exists():
+            record=json.loads(cache.read_text())
+            if record['etag']==self.etag and record['size']==self.size:return record['members']
+        legacy=self.root/'archive-index.partial.json'
+        known={};known_offset=0
+        if legacy.exists():
+            record=json.loads(legacy.read_text())
+            if record['etag']==self.etag and record['size']==self.size:
+                known,known_offset=record['members'],record['offset']
+        boundaries=[(i*self.size//workers//512)*512 for i in range(workers)]+[self.size]
+        def region(index):
+            start,end=boundaries[index:index+2]
+            part=self.root/f'archive-region-{index}.json'
+            members={n:e for n,e in known.items() if start<=e['offset']-512<end}
+            offset=max(start,known_offset) if known_offset>start else start
+            valid_part=False
+            if part.exists():
+                saved=json.loads(part.read_text())
+                if saved['etag']==self.etag and saved['start']==start and saved['end']==end:
+                    members,offset=saved['members'],saved['offset']
+                    valid_part=True
+            if offset>=end:return members
+            # Find the first true header after a boundary inside a compressed member.
+            seeded=(offset==0 or offset==known_offset or valid_part)
+            while not seeded and offset<end:
+                length=min(1024*1024,self.size-offset)
+                block=self.read_range(offset,length)
+                for relative in range(0,len(block)-511,512):
+                    candidate=block[relative:relative+512]
+                    if not candidate[257:263].startswith(b'ustar'):continue
+                    try:info=tarfile.TarInfo.frombuf(candidate,'utf-8','strict')
+                    except (tarfile.HeaderError,UnicodeError):continue
+                    if info.name.startswith(self.name+'/'):
+                        offset+=relative;seeded=True;break
+                if not seeded:offset+=len(block)
+            block_start=-1;block=b''
+            while offset+512<=self.size and offset<end:
+                if not block_start<=offset<=block_start+len(block)-512:
+                    block_start=offset;block=self.read_range(offset,min(4096,self.size-offset))
+                header=block[offset-block_start:offset-block_start+512]
+                if not any(header):break
+                info=tarfile.TarInfo.frombuf(header,'utf-8','strict');name=str(PurePosixPath(info.name))
+                if info.isfile() and '..' not in PurePosixPath(name).parts and name.startswith(self.name+'/'):
+                    members[name]={'offset':offset+512,'size':info.size}
+                offset+=512+((info.size+511)//512)*512
+                if len(members)%10==0:
+                    save_json(part,{'etag':self.etag,'start':start,'end':end,'offset':offset,'members':members})
+                    print(self.name,'region',index,'members',len(members),flush=True)
+            save_json(part,{'etag':self.etag,'start':start,'end':end,'offset':max(offset,end),'members':members})
+            return members
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            parts=list(pool.map(region,range(workers)))
+        members={name:entry for part in parts for name,entry in part.items()}
+        save_json(cache,{'url':self.url,'etag':self.etag,'size':self.size,'members':members})
+        return members
+
     def member(self, name, entry):
         digest = hashlib.sha256(name.encode()).hexdigest()[:16]
         path = self.root / (digest + '-' + PurePosixPath(name).name)
@@ -131,7 +196,7 @@ class RemoteTar:
 
 def acquire_task(task, root):
     source = RemoteTar(task, root)
-    members = source.index()
+    members = source.index() if task=='chest' else source.parallel_index()
     metadata_name = next(n for n in members if n.endswith('/dataset.json'))
     metadata_path, _ = source.member(metadata_name, members[metadata_name])
     metadata = json.loads(metadata_path.read_text())

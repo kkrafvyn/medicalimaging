@@ -31,6 +31,7 @@ def publish(runs,data_root,tasks):
                     reference='https://registry.opendata.aws/msd/',
                     split_protocol='MSD source-case disjoint; Kvasir perceptual-hash groups disjoint (patient identity unverified).')
     evaluations=[];assets=[]
+    release_files=runs/'publication-assets';release_files.mkdir(exist_ok=True)
     for task in tasks:
         run=runs/task;evaluation=json.loads((run/'evaluation.json').read_text())
         if evaluation.get('clinical_enabled') is not False:raise ValueError('Clinical use is not allowed')
@@ -55,7 +56,10 @@ def publish(runs,data_root,tasks):
             entry['experimental_enabled']=bool(entry['experimental_enabled'] and evaluation['test']['positive_mean_dice']>previous+.02)
         manifest['models']=[m for m in manifest['models'] if m['model_id']!=entry['model_id']]+[entry]
         shutil.copy2(weights,ARTIFACTS/weights.name)
-        evaluations.append((task,evaluation,entry));assets.extend([str(weights),str(run/'evaluation.json')+'#'+task+'-evaluation.json',str(run/'history.json')+'#'+task+'-history.json'])
+        evaluations.append((task,evaluation,entry))
+        for source,name in [(run/'evaluation.json',task+'-evaluation.json'),(run/'history.json',task+'-history.json')]:
+            shutil.copy2(source,release_files/name);assets.append(str(release_files/name))
+        assets.append(str(weights))
     anatomy_run=runs/'anatomy';anatomy=None
     if len(tasks)>1 and (anatomy_run/'vision-manifest.json').exists():
         anatomy=json.loads((anatomy_run/'vision-manifest.json').read_text())
@@ -64,7 +68,8 @@ def publish(runs,data_root,tasks):
             anatomy['localization']=old['localization'];anatomy['source_archives']=old.get('source_archives',{})
             shutil.copy2(anatomy_run/'anatomy.npz',ARTIFACTS/'anatomy.npz')
             write(ARTIFACTS/'vision-manifest.json',anatomy)
-            assets += [str(anatomy_run/'anatomy.npz'),str(anatomy_run/'anatomy-evaluation.json')]
+            shutil.copy2(anatomy_run/'vision-manifest.json',release_files/'anatomy-vision-manifest.json')
+            assets += [str(anatomy_run/'anatomy.npz'),str(anatomy_run/'anatomy-evaluation.json'),str(release_files/'anatomy-vision-manifest.json')]
     write(manifest_path,manifest)
     paragraphs=['# Local CPU lesion U-Net research models','',f'Version: {version}. Clinical use is disabled. Independent clinical evaluation is absent.','',
                 'The interface remains unified. Only the image-type/target combinations marked enabled in the manifest can generate candidates. An unsuccessful training task is published as disabled. Organ masks and classifier attention are never presented as faulty tissue.','',

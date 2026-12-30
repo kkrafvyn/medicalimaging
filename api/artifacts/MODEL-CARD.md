@@ -1,3 +1,5 @@
+Original baseline card. The latest polyp texture model is documented in POLYP-TEXTURE-MODEL-CARD.md and the active vision manifest.
+
 # Local CPU vision research models
 
 Version: 20261230T014308Z. Clinical use is disabled. Independent evaluation review and patient-level split independence have not been established.

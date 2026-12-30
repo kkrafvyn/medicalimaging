@@ -28,3 +28,4 @@ jobs:
       - run: python -m unittest discover -s tests -p test_research_baseline.py -v
       - run: python -m unittest discover -s tests -p test_research_vision.py -v
       - run: python -m unittest discover -s tests -p test_research_lesions.py -v
+      - run: python -m unittest discover -s tests -p test_msd_acquisition.py -v
