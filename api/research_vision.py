@@ -138,6 +138,19 @@ def availability():
         return {'experimental_anatomy': False, 'experimental_localization': False, 'supported_image_types': []}
 
 
+def noise_like(image):
+    """Reject unstructured high-frequency inputs before feature downsampling."""
+    gray = image.convert('L')
+    gray.thumbnail((256, 256))
+    pixels = np.asarray(gray, dtype=np.float32) / 255
+    variance = float(pixels.var())
+    if min(pixels.shape) < 28 or variance < .0025:
+        return False
+    horizontal = float(np.square(np.diff(pixels, axis=1)).mean()) / variance
+    vertical = float(np.square(np.diff(pixels, axis=0)).mean()) / variance
+    return min(horizontal, vertical) > 1.75
+
+
 def analyze(image):
     bundle = load_models()
     if not bundle or 'anatomy' not in bundle[1]:
@@ -153,6 +166,9 @@ def analyze(image):
                               'Unsupported images can still be misclassified; confirm the image type.']}
     if float(raw[:784].std()) < .025 or min(image.size) < 28:
         result['anatomy']['reason'] = 'Insufficient image detail for this model'
+        return result
+    if noise_like(image):
+        result['anatomy']['reason'] = 'Unstructured image texture outside the supported input quality range'
         return result
     model = models['anatomy']
     scores = probability(raw[None], model)[0]

@@ -72,7 +72,8 @@ class ResearchVisionTests(unittest.TestCase):
                 'Authorization':'Bearer '+'x'*40,'Content-Type':'image/png'}).status_code,400)
 
     def test_unsupported_region_never_gets_a_polyp_mask(self):
-        rng=np.random.default_rng(1);image=Image.fromarray(rng.integers(0,256,(64,64,3),dtype=np.uint8))
+        pixels=np.tile(np.linspace(0,255,64,dtype=np.uint8),(64,1))
+        image=Image.fromarray(pixels).convert('RGB')
         model={'mean':np.zeros(790),'scale':np.ones(790),'w1':np.zeros((790,1)),
                'b1':np.zeros(1),'w2':np.zeros((1,7)),'b2':np.array([0,0,20,0,0,0,0]),
                'centroids':np.zeros((7,790)),'radii':np.full(7,1e6),'thresholds':np.full(7,.8),
@@ -87,7 +88,10 @@ class ResearchVisionTests(unittest.TestCase):
         bundle=vision.load_models()
         if not bundle or 'anatomy' not in bundle[1]:
             self.skipTest('No published experimental artifact in this checkout yet')
-        rng=np.random.default_rng(21)
-        result=vision.analyze(Image.fromarray(rng.integers(0,256,(64,64,3),dtype=np.uint8)))
-        self.assertEqual(result['anatomy']['status'],'abstained')
-        self.assertNotIn('mask_png_base64',result['localization'])
+        for size in (32,64,96,192,256):
+            for seed in (3,21,42):
+                rng=np.random.default_rng(seed)
+                with self.subTest(size=size,seed=seed):
+                    result=vision.analyze(Image.fromarray(rng.integers(0,256,(size,size,3),dtype=np.uint8)))
+                    self.assertEqual(result['anatomy']['status'],'abstained')
+                    self.assertNotIn('mask_png_base64',result['localization'])
