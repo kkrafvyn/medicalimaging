@@ -4,6 +4,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import time
 from datetime import datetime,timezone
 from pathlib import Path
 
@@ -93,11 +94,20 @@ def publish(runs,data_root,tasks):
     if len(tasks)>1:shutil.copy2(card,ARTIFACTS/'MODEL-CARD.md')
     assets.extend([str(card),str(manifest_path)])
     write(receipt,{**state,'tag':tag,'release_url':url})
-    found=subprocess.run(['gh','release','view',tag],cwd=REPO,capture_output=True).returncode==0
-    if not found:
-        subprocess.run(['gh','release','create',tag,'--target','main','--prerelease','--title','Local CPU lesion U-Net research models','--notes-file',str(card),*assets],cwd=REPO,check=True)
-    else:
-        subprocess.run(['gh','release','upload',tag,*assets,'--clobber'],cwd=REPO,check=True)
+    for attempt in range(5):
+        try:
+            view=subprocess.run(['gh','release','view',tag],cwd=REPO,capture_output=True,text=True)
+            if view.returncode:
+                message=view.stderr.lower()
+                if not ('not found' in message or '404' in message):
+                    raise RuntimeError('GitHub release lookup temporarily failed')
+                subprocess.run(['gh','release','create',tag,'--target','main','--draft','--prerelease','--title','Local CPU lesion U-Net research models','--notes-file',str(card)],cwd=REPO,check=True)
+            subprocess.run(['gh','release','upload',tag,*assets,'--clobber'],cwd=REPO,check=True)
+            subprocess.run(['gh','release','edit',tag,'--draft=false','--prerelease'],cwd=REPO,check=True)
+            break
+        except (subprocess.CalledProcessError,RuntimeError):
+            if attempt==4:raise
+            print('Retrying GitHub publication after a temporary failure',flush=True);time.sleep(5)
     status_path=REPO/'api/data/model-status.json';status=json.loads(status_path.read_text())
     if anatomy and anatomy['anatomy']['experimental_enabled'] is True:
         for old in status['models']:
