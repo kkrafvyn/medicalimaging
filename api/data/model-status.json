@@ -54,6 +54,138 @@
         "Model output is disabled pending independent review."
       ],
       "release_url": "https://github.com/kkrafvyn/medicalimaging/releases/tag/research-pneumoniamnist-mlp-28-20261229T083933Z"
+    },
+    {
+      "model_id": "local-anatomy-v1",
+      "name": "Image-type recognition",
+      "version": "20261230T014308Z",
+      "task": "anatomy",
+      "region": "multiple",
+      "architecture": "numpy_mlp",
+      "device": "CPU",
+      "description": "Seven trained image types with abstention; experimental, not universal.",
+      "experimental_enabled": true,
+      "evaluation_reviewed": false,
+      "clinical_enabled": false,
+      "research_enabled": false,
+      "release_url": "https://github.com/kkrafvyn/medicalimaging/releases/tag/research-local-vision-20261230T014308Z",
+      "evaluation": {
+        "split": "perceptual-hash-grouped held-out images",
+        "metrics": {
+          "accuracy": 0.9978813559322034,
+          "balanced_accuracy": 0.9981867052481376,
+          "per_class_recall": [
+            1.0,
+            1.0,
+            0.9947194719471947,
+            1.0,
+            0.9932705248990579,
+            0.9993169398907104,
+            1.0
+          ],
+          "confusion_matrix": [
+            [
+              1492,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1349,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              1507,
+              0,
+              5,
+              1,
+              1
+            ],
+            [
+              0,
+              0,
+              0,
+              1503,
+              0,
+              0,
+              0
+            ],
+            [
+              3,
+              0,
+              4,
+              0,
+              1476,
+              3,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              1463,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              159
+            ]
+          ],
+          "samples": 8968,
+          "accepted_coverage": 0.9942016057091883,
+          "accepted_accuracy": 0.9993270524899058,
+          "accepted_samples": 8916
+        }
+      },
+      "limitations": [
+        "Independent clinical review is absent. Patient-level independence is unverified.",
+        "Coverage is limited to the model card; unsupported inputs may be misclassified."
+      ]
+    },
+    {
+      "model_id": "local-polyp-mask-v1",
+      "name": "Colorectal candidate masks",
+      "version": "20261230T014308Z",
+      "task": "localization",
+      "region": "colorectal",
+      "architecture": "numpy_mlp",
+      "device": "CPU",
+      "description": "Supervised 64x64 polyp candidate masks; no normal-image specificity evaluation.",
+      "experimental_enabled": true,
+      "evaluation_reviewed": false,
+      "clinical_enabled": false,
+      "research_enabled": false,
+      "release_url": "https://github.com/kkrafvyn/medicalimaging/releases/tag/research-local-vision-20261230T014308Z",
+      "evaluation": {
+        "split": "perceptual-hash-grouped held-out images",
+        "metrics": {
+          "mean_dice": 0.5265009701372357,
+          "median_dice": 0.5657894740923031,
+          "mean_iou": 0.39667468218426466,
+          "samples": 159
+        }
+      },
+      "limitations": [
+        "Independent clinical review is absent. Patient-level independence is unverified.",
+        "Coverage is limited to the model card; unsupported inputs may be misclassified."
+      ]
     }
   ],
   "training_available": false

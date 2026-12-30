@@ -1,0 +1,162 @@
+{
+  "version": "20261230T014308Z",
+  "clinical_enabled": false,
+  "evaluation_reviewed": false,
+  "patient_split_verified": false,
+  "image_types": [
+    "AbdomenCT",
+    "BreastMRI",
+    "CXR",
+    "ChestCT",
+    "Hand",
+    "HeadCT",
+    "ColorectalEndoscopy"
+  ],
+  "split_protocol": "Deterministic perceptual-hash-grouped image split; patient independence unverified",
+  "source_archives": {
+    "mednist": {
+      "url": "https://huggingface.co/datasets/MONAI/testing_data/resolve/main/MedNIST.tar.gz",
+      "original_url": "https://github.com/Project-MONAI/MONAI-extra-test-data/releases/download/0.8.1/MedNIST.tar.gz",
+      "filename": "MedNIST.tar.gz",
+      "md5": "0bc7306e7427e00ad1c5526a6677552d",
+      "sha256": "f2f4881ff8799a170b10a403495f0ce0ad7486491901cde67a647e6627e7f916",
+      "max_bytes": 70000000,
+      "license": "CC BY-SA 4.0",
+      "size": 61834679,
+      "reference": "https://monai.readthedocs.io/projects/monai-deploy-app-sdk/en/2.0.0/notebooks/tutorials/02_mednist_app.html",
+      "observed_sha256": "f2f4881ff8799a170b10a403495f0ce0ad7486491901cde67a647e6627e7f916"
+    },
+    "kvasir_seg": {
+      "url": "https://datasets.simula.no/downloads/kvasir-seg.zip",
+      "filename": "kvasir-seg.zip",
+      "max_bytes": 60000000,
+      "size": 46227172,
+      "license": "Research and education only; commercial use requires written permission",
+      "reference": "https://datasets.simula.no/kvasir-seg/",
+      "observed_sha256": "03b30e21d584e04facf49397a2576738fd626815771afbbf788f74a7153478f7"
+    }
+  },
+  "anatomy": {
+    "file": "anatomy.npz",
+    "sha256": "ee413048867a2e4af621650a3b21858145fc35d6d14fa714e8174d4d99a10805",
+    "metrics": {
+      "accuracy": 0.9978813559322034,
+      "balanced_accuracy": 0.9981867052481376,
+      "per_class_recall": [
+        1.0,
+        1.0,
+        0.9947194719471947,
+        1.0,
+        0.9932705248990579,
+        0.9993169398907104,
+        1.0
+      ],
+      "confusion_matrix": [
+        [
+          1492,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1349,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1507,
+          0,
+          5,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          1503,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          4,
+          0,
+          1476,
+          3,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          1,
+          1463,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          159
+        ]
+      ],
+      "samples": 8968,
+      "accepted_coverage": 0.9942016057091883,
+      "accepted_accuracy": 0.9993270524899058,
+      "accepted_samples": 8916
+    },
+    "thresholds": [
+      0.6,
+      0.6,
+      0.6,
+      0.6,
+      0.6,
+      0.6,
+      0.6
+    ],
+    "epochs": 15,
+    "experimental_enabled": true,
+    "rejection_protocol": "Regularized per-class Mahalanobis distance in learned hidden features; 99.5th training percentile plus 15% margin"
+  },
+  "localization": {
+    "file": "localization.npz",
+    "sha256": "0e79acd9f89fcee64fc7812ea2d5db6d7c1b4c841fc33846f78e33103ce9537c",
+    "metrics": {
+      "mean_dice": 0.5265009701372357,
+      "median_dice": 0.5657894740923031,
+      "mean_iou": 0.39667468218426466,
+      "samples": 159
+    },
+    "validation": {
+      "mean_dice": 0.5180102828255431,
+      "median_dice": 0.5273860283609755,
+      "mean_iou": 0.3876025272925423,
+      "samples": 147
+    },
+    "spatial_prior_baseline": {
+      "mean_dice": 0.40159562996936715,
+      "median_dice": 0.41496259380799866,
+      "mean_iou": 0.2766809753718339,
+      "samples": 159
+    },
+    "threshold": 0.7,
+    "epochs": 22,
+    "experimental_enabled": true
+  }
+}
