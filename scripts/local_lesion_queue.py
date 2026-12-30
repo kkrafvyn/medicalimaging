@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor,as_completed
 from datetime import datetime,timezone
 from pathlib import Path
@@ -53,7 +54,13 @@ def main(args):
             subprocess.run(['git','push','origin','main'],cwd=REPO,check=True)
     try:
         status('checking_environment')
-        command([args.python,'-c','import torch,numpy,PIL,nibabel,onnx,onnxruntime,fastapi,httpx;print(torch.__version__)'],runs/'environment.log')
+        for attempt in range(240 if args.wait_for_environment else 1):
+            try:
+                command([args.python,'-c','import torch,numpy,PIL,nibabel,onnx,onnxruntime,fastapi,httpx;print(torch.__version__)'],runs/'environment.log')
+                break
+            except subprocess.CalledProcessError:
+                if not args.wait_for_environment or attempt==239:raise
+                status('waiting_for_environment',attempt=attempt+1);time.sleep(30)
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures={task:pool.submit(acquire_task,task,root/'msd') for task in TASKS}
             train_task('polyp');publish(['polyp'])
@@ -76,4 +83,5 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--python',default=sys.executable)
     p.add_argument('--data-root',type=Path,required=True);p.add_argument('--runs-root',type=Path,required=True)
     p.add_argument('--epochs',type=int,default=32);p.add_argument('--publish',action='store_true')
+    p.add_argument('--wait-for-environment',action='store_true')
     main(p.parse_args())
