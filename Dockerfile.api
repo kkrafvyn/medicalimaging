@@ -1,5 +1,6 @@
 FROM python:3.11-slim
 WORKDIR /app
+ENV OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 COPY requirements-api.txt .
 RUN pip install --no-cache-dir -r requirements-api.txt && useradd --create-home appuser
 COPY api/ ./api/

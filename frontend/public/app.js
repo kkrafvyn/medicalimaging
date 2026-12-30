@@ -1,3 +1,4 @@
+import { mountResearch } from './research.js';
 const icons = {
   layers:'<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
   chevrons:'<path d="m8 8 4-4 4 4m-8 8 4 4 4-4"/>',
@@ -150,8 +151,14 @@ function renderModels() {
     $('#training-content').innerHTML=`<div class="empty-models">${icon('activity')}<h2>No published training runs yet</h2><p>Local runs do not appear automatically. Publish a run's model card and receipt to GitHub to update this workspace.</p></div><br>`;
     return;
   }
-  $('#models-content').innerHTML=models.map(m=>`<article class="model-card"><span class="model-badge">${icon('flask')}Trained · Review pending</span><h2>${escapeHtml(m.name||m.model_id)}</h2><p>${escapeHtml(m.description||'Experimental research benchmark. Not enabled for image analysis.')}</p><div class="model-meta"><div><span>Body region</span><strong>${escapeHtml(m.region||'Not specified')}</strong></div><div><span>Architecture</span><strong>${escapeHtml(m.architecture||'Not specified')}</strong></div><div><span>Test balanced accuracy</span><strong>${pct(m.evaluation?.metrics?.balanced_accuracy)}</strong></div><div><span>Inference status</span><strong>Disabled · Review required</strong></div></div><p>${escapeHtml((m.limitations||[]).join(' '))}</p>${m.release_url?`<a class="text-button" href="${safeLink(m.release_url)}" target="_blank" rel="noopener noreferrer">Checkpoint & model card ↗</a>`:''}</article>`).join('');
-  $('#training-content').innerHTML=`<table class="release-table"><thead><tr><th>MODEL / RUN</th><th>COMPUTE</th><th>TEST ACCURACY</th><th>STATUS</th></tr></thead><tbody>${models.map(m=>`<tr><td>${escapeHtml(m.name||m.model_id)}<br><small>${escapeHtml(m.version||'')}</small></td><td>${escapeHtml(m.device||'CPU')}</td><td>${pct(m.evaluation?.metrics?.accuracy)}</td><td>Trained · Not enabled</td></tr>`).join('')}</tbody></table>`;
+  $('#models-content').innerHTML=models.map(m=>{
+    const metrics=m.evaluation?.metrics||{};
+    const enabled=m.experimental_enabled===true;
+    const metricName=m.task==='localization'?'Test mean Dice':'Test balanced accuracy';
+    const metricValue=m.task==='localization'?metrics.mean_dice:metrics.balanced_accuracy;
+    return `<article class="model-card"><span class="model-badge ${enabled?'experimental':''}">${icon('flask')}${enabled?'Experimental · Available':'Trained · Not enabled'}</span><h2>${escapeHtml(m.name||m.model_id)}</h2><p>${escapeHtml(m.description||'Experimental research benchmark.')}</p><div class="model-meta"><div><span>Body region</span><strong>${escapeHtml(m.region||'Not specified')}</strong></div><div><span>Architecture</span><strong>${escapeHtml(m.architecture||'Not specified')}</strong></div><div><span>${metricName}</span><strong>${pct(metricValue)}</strong></div><div><span>Inference status</span><strong>${enabled?'Explicit experimental opt-in':'Disabled · Review required'}</strong></div>${typeof metrics.accepted_accuracy==='number'?`<div><span>Accepted test accuracy</span><strong>${pct(metrics.accepted_accuracy)}</strong></div><div><span>Accepted test coverage</span><strong>${pct(metrics.accepted_coverage)}</strong></div>`:''}${typeof metrics.specificity==='number'?`<div><span>Test specificity</span><strong>${pct(metrics.specificity)}</strong></div>`:''}</div><p>${escapeHtml((m.limitations||[]).join(' '))}</p>${m.release_url?`<a class="text-button" href="${safeLink(m.release_url)}" target="_blank" rel="noopener noreferrer">Checkpoint & model card ↗</a>`:''}</article>`;
+  }).join('');
+  $('#training-content').innerHTML=`<table class="release-table"><thead><tr><th>MODEL / RUN</th><th>COMPUTE</th><th>HELD-OUT METRIC</th><th>STATUS</th></tr></thead><tbody>${models.map(m=>`<tr><td>${escapeHtml(m.name||m.model_id)}<br><small>${escapeHtml(m.version||'')}</small></td><td>${escapeHtml(m.device||'CPU')}</td><td>${pct(m.task==='localization'?m.evaluation?.metrics?.mean_dice:m.evaluation?.metrics?.accuracy)}${m.task==='localization'?' Dice':' accuracy'}</td><td>${m.experimental_enabled?'Experimental · Opt-in':'Trained · Not enabled'}</td></tr>`).join('')}</tbody></table>`;
 }
 function safeLink(raw){try{const u=new URL(raw);return u.origin==='https://github.com'?escapeHtml(u.href):'#models';}catch{return '#models';}}
 async function checkStatus() {
@@ -166,3 +173,4 @@ async function checkStatus() {
 }
 $('#connection-button').addEventListener('click',checkStatus);$$('.refresh-models').forEach(b=>b.addEventListener('click',checkStatus));
 renderModels();checkStatus();
+mountResearch({state,icon,escapeHtml,feedback});

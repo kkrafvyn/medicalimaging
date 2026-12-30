@@ -1,5 +1,33 @@
 # One workspace, Vercel frontend, Render backend
 
+## Experimental recognition and candidate highlighting
+
+The workspace now includes an explicit **Experimental model analysis** checkbox. With it enabled, **Analyze research image** calls a separate authenticated research endpoint. It does not enable or bypass the existing reviewed inference router. All outputs explicitly disable clinical use.
+
+The locally trained image-type classifier covers AbdomenCT, BreastMRI, CXR, ChestCT, Hand X-ray, HeadCT, and ColorectalEndoscopy. This is limited dataset-based image-type recognition, not universal body-part recognition. It does not cover leg images, brain MRI, arbitrary views, or every modality. Notes and region selections are user context and do not force the prediction.
+
+An experimental polyp candidate mask is available only for recognized colorectal endoscopy. It was trained against actual Kvasir-SEG segmentation annotations. It does not produce faulty-area masks for other regions. The 64x64 mask is a coarse research candidate, and normal-image specificity is unmeasured because the segmentation dataset contains polyp-positive images only.
+
+Blank/low-detail images and inputs outside the learned acceptance range can produce an abstention. The guard uses regularized within-class distances in learned features and thresholds fitted on training/validation data. Unknown-image rejection is not guaranteed; model scores are not calibrated clinical probabilities.
+
+Train the two CPU models from the public, attributed datasets:
+
+```powershell
+$env:OPENBLAS_NUM_THREADS = '4'
+$env:OMP_NUM_THREADS = '4'
+python -m training.train_local_vision --data-root ./local-data --output ./local-runs/vision-001
+python scripts/publish_vision.py ./local-runs/vision-001
+git add api/artifacts api/data/model-status.json
+git commit -m "Publish experimental local vision models"
+git push origin main
+```
+
+The first command acquires bounded archives, checks MedNIST's published checksum, validates image/mask pairs, groups perceptually identical images into the same deterministic split, trains, selects checkpoints/thresholds on validation data, and reports held-out image-group tests. Patient-level independence is not established. The publisher uploads a prerelease with metrics and provenance and bundles compact checksum-verified weights for Render. Original raw images remain outside Git.
+
+MedNIST is attributed to Bradley J. Erickson/Mayo Clinic and its upstream sources under CC BY-SA 4.0. Kvasir-SEG is restricted to research and education; commercial use requires prior written permission. Model cards preserve these terms and the required Jha et al. (2020) citation. Do not treat repository code licensing as a commercial data/model license.
+
+`POST /v1/images/analyze` and the Vercel `/api/analyze` proxy require an explicit `X-Research-Mode: experimental` header in addition to backend authentication. No image is submitted automatically on upload. Candidate masks are rendered in amber over the uploaded image and can be toggled without re-uploading.
+
 The `frontend/` directory is a dependency-free web interface and two Vercel Node functions. Set the Vercel project's Root Directory to `frontend`, framework to Other, and Node version to 24.x. Deploy `main`. The existing Python API stays in `Dockerfile.api` on Render's Free plan.
 
 Vercel server environment:

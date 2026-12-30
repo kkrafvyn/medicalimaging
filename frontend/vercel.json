@@ -3,7 +3,8 @@
   "outputDirectory": "public",
   "functions": {
     "api/status.js": { "maxDuration": 60 },
-    "api/inspect.js": { "maxDuration": 60 }
+    "api/inspect.js": { "maxDuration": 60 },
+    "api/analyze.js": { "maxDuration": 60 }
   },
   "headers": [{
     "source": "/(.*)",

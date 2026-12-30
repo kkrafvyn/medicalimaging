@@ -6,7 +6,8 @@ def health():
     return {"status":"ok","research_only":True,"clinical_use":False}
 @app.get("/v1/capabilities")
 def capabilities():
-    return {"tasks":["single_label","multi_label","segmentation","detection","instance_segmentation","multimodal_classification"],"inference_available":False,"anatomy_identification_available":False,"localization_available":False,"reason":"Reviewed model deployment required"}
+    from api.research_vision import availability
+    return {"tasks":["single_label","multi_label","segmentation","detection","instance_segmentation","multimodal_classification"],"inference_available":False,"anatomy_identification_available":False,"localization_available":False,"reason":"Reviewed model deployment required",**availability()}
 
 @app.get("/v1/models")
 def model_status():
@@ -39,3 +40,33 @@ async def inspect_image(request: Request):
         raise HTTPException(422,"Invalid image")
     record("image_inspection","accepted")
     return {"research_only":True,**result}
+
+@app.post("/v1/images/analyze", dependencies=[Depends(authorize)])
+async def analyze_research_image(request: Request):
+    """Explicitly opted-in experimental outputs; never a clinical diagnosis."""
+    import io
+    from starlette.concurrency import run_in_threadpool
+    from api.research_vision import analyze, availability
+    if request.headers.get("x-research-mode") != "experimental":
+        raise HTTPException(400,"Explicit experimental research opt-in required")
+    if not availability()["experimental_anatomy"]:
+        raise HTTPException(503,"Experimental models are not available")
+    if request.headers.get("content-type","").split(";")[0] not in ("image/png","image/jpeg"):
+        raise HTTPException(415,"PNG or JPEG required")
+    data=bytearray()
+    async for chunk in request.stream():
+        if len(data)+len(chunk)>MAX_BYTES:
+            raise HTTPException(413,"Image too large")
+        data.extend(chunk)
+    try:
+        metadata=inspect(data)
+        with Image.open(io.BytesIO(data)) as source:
+            from api.research_vision import oriented_rgb
+            image=oriented_rgb(source)
+        metadata.update(width=image.width,height=image.height)
+        result=await run_in_threadpool(analyze,image)
+    except (ValueError,OSError,Image.DecompressionBombError):
+        record("research_analysis","rejected")
+        raise HTTPException(422,"Could not analyze this image")
+    record("research_analysis","completed")
+    return {**metadata,**result}

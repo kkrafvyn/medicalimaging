@@ -11,3 +11,4 @@ local-runs/
 *.pt
 *.pth
 *.onnx
+!api/artifacts/*.npz
