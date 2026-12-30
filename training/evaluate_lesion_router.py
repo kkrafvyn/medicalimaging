@@ -30,8 +30,12 @@ def evaluate(root,runs):
                 accepted&=np.asarray([not noise_like(im) and float(f[:784].std())>=.025 for im,f in zip(images,features)])
                 correct=accepted&(model['class_ids'][predicted]==TASKS[task]['image_type'])
                 masks=serving_masks(outputs[maps_key],evaluation['threshold']);masks[~correct]=False
-                reports[split]={**metrics(data['masks'][at],masks,data['cases'][at]),'correct_route_coverage':float(correct.mean())}
-        passed=anatomy['anatomy']['experimental_enabled'] and all(m['correct_route_coverage']>=.8 and (m['positive_mean_dice'] or 0)>=.45 and (m['negative_slice_false_positive_rate'] or 0)<=.35 for m in reports.values())
+                positive=data['masks'][at].any(axis=(1,2))
+                reports[split]={**metrics(data['masks'][at],masks,data['cases'][at]),
+                    'positive_correct_route_coverage':float(correct[positive].mean()) if positive.any() else 0,
+                    'all_source_slice_route_coverage':float(correct.mean()),
+                    'routing_note':'Unannotated CT slices may contain another body region; source scan identity is not a body-part label. Negative FP metrics concern this target only, not all findings from other routed models.'}
+        passed=anatomy['anatomy']['experimental_enabled'] and all(m['positive_correct_route_coverage']>=.8 and (m['positive_mean_dice'] or 0)>=.45 and (m['negative_slice_false_positive_rate'] or 0)<=.35 for m in reports.values())
         evaluation.update(router_evaluation=reports,router_evaluation_passed=bool(passed))
         (run/'evaluation.json').write_text(json.dumps(evaluation,indent=2),encoding='utf-8')
         print(task,json.dumps(reports),'router gate',passed,flush=True)

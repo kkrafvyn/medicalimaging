@@ -22,7 +22,8 @@ def train(root,out):
     for task in ('brain','chest','abdomen'):
         data=load_data(task,root)
         label=IMAGE_TYPES.index(TASKS[task]['image_type'])
-        for image,split in zip(data['images'],data['splits']):
+        for image,split,present in zip(data['images'],data['splits'],data['region_present']):
+            if not present:continue
             pil=Image.fromarray(image)
             x.append(anatomy_features(pil));y.append(label);splits.append(split);groups.append(group_key(pil))
     assignments={}
@@ -35,7 +36,7 @@ def train(root,out):
     (out/'anatomy-evaluation.json').write_text(json.dumps(evaluation,indent=2))
     manifest={'version':datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ'),'clinical_enabled':False,
               'evaluation_reviewed':False,'patient_split_verified':False,'image_types':IMAGE_TYPES,
-              'split_protocol':'MSD cases disjoint; MedNIST/Kvasir perceptual groups disjoint. Conflicting perceptual groups excluded. MedNIST/Kvasir patient identities unavailable.',
+              'split_protocol':'MSD cases disjoint; CT routing labels require organ annotations on that slice (tumour or hepatic vessel); skull-stripped FLAIR brain foreground establishes brain presence. MedNIST/Kvasir perceptual groups disjoint; patient identities unavailable. Conflicting groups excluded.',
               'anatomy':{'file':'anatomy.npz',**evaluation},'cross_split_groups_excluded':int((~keep).sum())}
     (out/'vision-manifest.json').write_text(json.dumps(manifest,indent=2))
     calibrate(out,root,'vision-prepared-v2.npz')

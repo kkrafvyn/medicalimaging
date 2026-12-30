@@ -46,11 +46,11 @@ def prepare_polyp(root):
 
 def prepare_msd(task,root):
     import nibabel as nib
-    path=root/f'{task}-128-v2.npz'
+    path=root/f'{task}-128-v3.npz'
     if path.exists():
         return path
     cohort=json.loads((root/'msd'/TASKS[task]['archive']/'cohort.json').read_text())
-    images,masks,splits,cases,slices=[],[],[],[],[]
+    images,masks,splits,cases,slices,region_present=[],[],[],[],[],[]
     for index,record in enumerate(cohort['records']):
         image=nib.as_closest_canonical(nib.load(record['image']))
         mask=nib.as_closest_canonical(nib.load(record['mask']))
@@ -82,8 +82,11 @@ def prepare_msd(task,root):
             images.append(np.repeat(resize_image(gray)[:,:,None],3,axis=2))
             masks.append(resize_mask(lesion));splits.append(record['split'])
             cases.append(record['case_id']);slices.append(int(z))
+            # An annotation in the named organ establishes its presence. Healthy
+            # vessels identify abdominal anatomy but are never lesion targets.
+            region_present.append(bool((labels[:,:,z]>0).any()) if task!='brain' else bool(body[z]>.1))
         print('Prepared',task,index+1,'/',len(cohort['records']),record['case_id'],len(selected),flush=True)
-    np.savez_compressed(path,images=np.asarray(images),masks=np.asarray(masks),splits=np.asarray(splits),cases=np.asarray(cases),slices=np.asarray(slices))
+    np.savez_compressed(path,images=np.asarray(images),masks=np.asarray(masks),splits=np.asarray(splits),cases=np.asarray(cases),slices=np.asarray(slices),region_present=np.asarray(region_present))
     return path
 
 
