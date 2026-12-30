@@ -63,12 +63,15 @@ def main(args):
                 status('waiting_for_environment',attempt=attempt+1);time.sleep(30)
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures={task:pool.submit(acquire_task,task,root/'msd') for task in TASKS}
-            train_task('polyp');publish(['polyp'])
-            status('waiting_for_annotated_cases',tasks=list(TASKS))
-            task_for={future:task for task,future in futures.items()}
-            for future in as_completed(task_for):
-                task=task_for[future];future.result()
-                train_task(task)
+            try:
+                train_task('polyp');publish(['polyp'])
+                status('waiting_for_annotated_cases',tasks=list(TASKS))
+                task_for={future:task for task,future in futures.items()}
+                for future in as_completed(task_for):
+                    task=task_for[future];future.result()
+                    train_task(task)
+            except Exception as error:
+                status('blocked',error=str(error));raise
         status('training_image_type_router')
         command([args.python,'-m','training.expand_anatomy','--data-root',str(root),'--output',str(runs/'anatomy')],runs/'anatomy-training.log')
         status('evaluating_automatic_routing')

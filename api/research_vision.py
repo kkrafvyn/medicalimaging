@@ -222,7 +222,8 @@ def analyze(image):
     score_map = probability(features, segmenter)[:, 1].reshape(size, size)
     mask, boxes = clean_mask(score_map >= float(segmenter['threshold']))
     # A grossly large mask is not a trustworthy localization for this small model.
-    if mask.mean() < .003 or mask.mean() > .65:
+    minimum_area=.003 if size==64 else 12/(size*size)
+    if mask.mean() < minimum_area or mask.mean() > .65:
         result['localization'] = {'status': 'abstained', 'reason': 'No stable candidate mask at the validation-selected threshold'}
         return result
     rgba = np.zeros((size, size, 4), dtype=np.uint8)
