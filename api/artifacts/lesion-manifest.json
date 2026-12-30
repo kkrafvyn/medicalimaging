@@ -1,0 +1,50 @@
+{
+  "models": [
+    {
+      "file": "polyp-unet.onnx",
+      "sha256": "a3f37593851c821b554aacdd518b068a753a4e1d20d13572e8e7e65eb85bc247",
+      "input_size": 128,
+      "threshold": 0.65,
+      "experimental_enabled": true,
+      "model_id": "polyp-lesion-unet-v2",
+      "image_type": "ColorectalEndoscopy",
+      "target": "Colorectal polyp",
+      "region": "colorectal",
+      "limitations": [
+        "No independent clinical validation.",
+        "128x128 coarse candidate masks; not a diagnosis.",
+        "Kvasir contains polyp-positive images; normal-image specificity is unmeasured.",
+        "Input sequence, orientation, and display window must match the source preprocessing.",
+        "Unsupported or misrouted images may still receive incorrect predictions."
+      ],
+      "evaluation": {
+        "metrics": {
+          "positive_mean_dice": 0.6228617911815544,
+          "case_sampled_mean_dice": 0.6228617911815544,
+          "negative_slice_false_positive_rate": null,
+          "negative_mean_predicted_area": null,
+          "slices": 159,
+          "positive_slices": 159,
+          "negative_slices": 0,
+          "cases": 159
+        },
+        "validation": {
+          "positive_mean_dice": 0.6549686306925213,
+          "case_sampled_mean_dice": 0.6530572284376174,
+          "negative_slice_false_positive_rate": null,
+          "negative_mean_predicted_area": null,
+          "slices": 147,
+          "positive_slices": 147,
+          "negative_slices": 0,
+          "cases": 146
+        }
+      },
+      "release_url": "https://github.com/kkrafvyn/medicalimaging/releases/tag/research-lesion-unet-20261230T142328Z"
+    }
+  ],
+  "version": "20261230T142328Z",
+  "clinical_enabled": false,
+  "evaluation_reviewed": false,
+  "reference": "https://registry.opendata.aws/msd/",
+  "split_protocol": "MSD source-case disjoint; Kvasir perceptual-hash groups disjoint (patient identity unverified)."
+}

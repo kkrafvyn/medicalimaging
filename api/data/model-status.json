@@ -196,7 +196,7 @@
       "region": "colorectal",
       "device": "CPU",
       "description": "128px polyp candidates with a measured improvement on the existing image-group test split.",
-      "experimental_enabled": true,
+      "experimental_enabled": false,
       "clinical_enabled": false,
       "research_enabled": false,
       "evaluation_reviewed": false,
@@ -226,6 +226,50 @@
         "Not clinically validated."
       ],
       "release_url": "https://github.com/kkrafvyn/medicalimaging/releases/tag/research-polyp-texture-20261230T091145Z"
+    },
+    {
+      "model_id": "polyp-lesion-unet-v2",
+      "name": "Colorectal polyp candidates",
+      "version": "20261230T142328Z",
+      "task": "localization",
+      "region": "colorectal",
+      "architecture": "TinyUNet 128x128",
+      "device": "CPU",
+      "description": "Colorectal polyp candidates on compatible axial/source images only.",
+      "experimental_enabled": true,
+      "clinical_enabled": false,
+      "research_enabled": false,
+      "evaluation_reviewed": false,
+      "evaluation": {
+        "metrics": {
+          "positive_mean_dice": 0.6228617911815544,
+          "case_sampled_mean_dice": 0.6228617911815544,
+          "negative_slice_false_positive_rate": null,
+          "negative_mean_predicted_area": null,
+          "slices": 159,
+          "positive_slices": 159,
+          "negative_slices": 0,
+          "cases": 159
+        },
+        "validation": {
+          "positive_mean_dice": 0.6549686306925213,
+          "case_sampled_mean_dice": 0.6530572284376174,
+          "negative_slice_false_positive_rate": null,
+          "negative_mean_predicted_area": null,
+          "slices": 147,
+          "positive_slices": 147,
+          "negative_slices": 0,
+          "cases": 146
+        }
+      },
+      "limitations": [
+        "No independent clinical validation.",
+        "128x128 coarse candidate masks; not a diagnosis.",
+        "Kvasir contains polyp-positive images; normal-image specificity is unmeasured.",
+        "Input sequence, orientation, and display window must match the source preprocessing.",
+        "Unsupported or misrouted images may still receive incorrect predictions."
+      ],
+      "release_url": "https://github.com/kkrafvyn/medicalimaging/releases/tag/research-lesion-unet-20261230T142328Z"
     }
   ],
   "training_available": false
