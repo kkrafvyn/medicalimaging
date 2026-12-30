@@ -88,7 +88,7 @@ def save_json(path,value):
     path.write_text(json.dumps(value,indent=2,allow_nan=False),encoding='utf-8')
 
 
-def train(task,root,out,epochs):
+def train(task,root,out,epochs,warm_start=None,learning_rate=.001):
     torch.set_num_threads(4);torch.manual_seed(2026);rng=np.random.default_rng(2026)
     out.mkdir(parents=True,exist_ok=True)
     if (out/'evaluation.json').exists():
@@ -97,7 +97,12 @@ def train(task,root,out,epochs):
     data=load_data(task,root);images,masks,cases=data['images'],data['masks'],data['cases']
     train_idx,val_idx,test_idx=[np.flatnonzero(data['splits']==s) for s in ('train','val','test')]
     print('SPLITS',task,{s:len(v) for s,v in zip(('train','val','test'),(train_idx,val_idx,test_idx))},flush=True)
-    model=TinyUNet();optimizer=torch.optim.AdamW(model.parameters(),lr=.001,weight_decay=1e-4)
+    model=TinyUNet()
+    if warm_start:
+        initial=torch.load(warm_start,weights_only=True,map_location='cpu')
+        if initial['task']!=task:raise ValueError('Warm-start task mismatch')
+        model.load_state_dict(initial['state_dict'])
+    optimizer=torch.optim.AdamW(model.parameters(),lr=learning_rate,weight_decay=1e-4)
     scheduler=torch.optim.lr_scheduler.CosineAnnealingLR(optimizer,T_max=epochs,eta_min=.00005)
     best_score=-1;best=None;stale=0;history=[]
     resume=out/'resume-checkpoint.pt';first_epoch=1
@@ -165,6 +170,7 @@ def train(task,root,out,epochs):
     result={'task':task,'architecture':'TinyUNet base8 GroupNorm 128x128','input_size':SIZE,'threshold':threshold,
             'validation':validation,'test':test,'spatial_prior_baseline':baseline,'experimental_enabled':bool(enabled),
             'clinical_enabled':False,'evaluation_reviewed':False,'device':'CPU','epochs_completed':len(history),'source_revision':source_revision,
+            'warm_start_sha256':hashlib.sha256(warm_start.read_bytes()).hexdigest() if warm_start else None,'learning_rate':learning_rate,
             'onnx_max_absolute_error':error,'file':export.name,'sha256':hashlib.sha256(export.read_bytes()).hexdigest(),
             'split_cases':{s:sorted(set(cases[data['splits']==s])) for s in ('train','val','test')},
             'limitations':['No independent clinical validation.','128x128 coarse candidate masks; not a diagnosis.',
@@ -177,4 +183,5 @@ def train(task,root,out,epochs):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--task',choices=('polyp','brain','chest','abdomen'),required=True)
     p.add_argument('--data-root',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--epochs',type=int,default=32)
-    args=p.parse_args();train(args.task,args.data_root,args.output,args.epochs)
+    p.add_argument('--warm-start',type=Path);p.add_argument('--learning-rate',type=float,default=.001)
+    args=p.parse_args();train(args.task,args.data_root,args.output,args.epochs,args.warm_start,args.learning_rate)

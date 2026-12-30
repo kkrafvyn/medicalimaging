@@ -11,6 +11,8 @@ import subprocess
 import sys
 import time
 import threading
+import errno
+from urllib.error import HTTPError
 from concurrent.futures import ThreadPoolExecutor,as_completed
 from datetime import datetime,timezone
 from pathlib import Path
@@ -57,13 +59,20 @@ def main(args):
             if file.exists() and hashlib.sha256(file.read_bytes()).hexdigest()==record['sha256']:return
             raise ValueError('Completed task artifact changed')
         status('training',task=task)
-        command([args.python,'-m','training.train_lesion_unet','--task',task,'--data-root',str(root),'--output',str(output),'--epochs',str(args.epochs)],runs/(task+'-training.log'))
+        arguments=[args.python,'-m','training.train_lesion_unet','--task',task,'--data-root',str(root),'--output',str(output),'--epochs',str(args.epochs)]
+        if task=='polyp' and args.polyp_warm_start:
+            arguments+=['--warm-start',str(args.polyp_warm_start),'--learning-rate','.0002']
+        command(arguments,runs/(task+'-training.log'))
     def acquire(task):
-        for attempt in range(10):
+        attempt=0
+        while True:
             try:return acquire_task(task,root/'msd')
-            except (OSError,TimeoutError):
-                if attempt==9:raise
-                print('Resuming interrupted source transfer',task,flush=True);time.sleep(5)
+            except (OSError,TimeoutError) as error:
+                if isinstance(error,HTTPError) and error.code in (400,401,403,404,412,416):raise
+                if getattr(error,'errno',None) in (errno.ENOSPC,errno.EACCES):raise
+                attempt+=1
+                print('Waiting to resume source transfer',task,'attempt',attempt,str(error),flush=True)
+                time.sleep(min(60,5*2**min(attempt,4)))
     def publish(tasks):
         if not args.publish:return
         status('publishing',tasks=tasks)
@@ -117,4 +126,5 @@ if __name__=='__main__':
     p.add_argument('--epochs',type=int,default=32);p.add_argument('--publish',action='store_true')
     p.add_argument('--wait-for-environment',action='store_true')
     p.add_argument('--status-output',type=Path)
+    p.add_argument('--polyp-warm-start',type=Path)
     main(p.parse_args())

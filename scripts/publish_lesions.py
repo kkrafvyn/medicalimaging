@@ -21,6 +21,21 @@ INFO={
 def write(path,value):path.write_text(json.dumps(value,indent=2,allow_nan=False),encoding='utf-8')
 
 
+def candidate_settings(task,evaluation,models,legacy_score=0):
+    image_type=INFO[task][0]
+    matching=next((m for m in models if m['sha256']==evaluation['sha256']),None)
+    model_id=matching['model_id'] if matching else task+'-lesion-unet-'+evaluation['sha256'][:10]
+    filename=matching['file'] if matching else task+'-unet-'+evaluation['sha256'][:10]+'.onnx'
+    enabled=bool(evaluation['experimental_enabled'])
+    if task!='polyp':enabled=enabled and evaluation.get('router_evaluation_passed') is True
+    active=[m for m in models if m['image_type']==image_type and m['experimental_enabled']]
+    if not any(m['sha256']==evaluation['sha256'] for m in active):
+        previous=[legacy_score] if task=='polyp' else []
+        previous += [m['evaluation']['metrics']['positive_mean_dice'] for m in active]
+        if previous:enabled=enabled and evaluation['test']['positive_mean_dice']>max(previous)+.02
+    return enabled,model_id,filename
+
+
 def publish(runs,data_root,tasks):
     receipt=runs/('publication-'+'-'.join(tasks)+'.json')
     state=json.loads(receipt.read_text()) if receipt.exists() else {'version':datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}
@@ -47,16 +62,15 @@ def publish(runs,data_root,tasks):
         if task=='chest':limitations+=['Axial lung-window CT only (-1000 to 400 HU). No chest X-ray lesion detection.']
         if task=='abdomen':limitations+=['Axial abdominal soft-tissue-window CT only (-150 to 250 HU). Hepatic tumour annotations only; not vessels or every abdominal finding.']
         entry={k:evaluation[k] for k in ('file','sha256','input_size','threshold','experimental_enabled')}
-        entry.update(model_id=task+'-lesion-unet-v2',image_type=image_type,target=target,region=region,
+        previous=json.loads((ARTIFACTS/'vision-manifest.json').read_text())['localization']['metrics']['mean_dice']
+        enabled,model_id,filename=candidate_settings(task,evaluation,manifest['models'],previous)
+        entry.update(model_id=model_id,file=filename,experimental_enabled=enabled,image_type=image_type,target=target,region=region,
                      limitations=limitations,evaluation={'metrics':evaluation['test'],'validation':evaluation['validation']},release_url=url)
-        # A model must also have passed automatic-router evaluation before serving.
-        if task!='polyp' and evaluation.get('router_evaluation_passed') is not True:entry['experimental_enabled']=False
-        if task=='polyp':
-            # Retain the deployed baseline unless overlap genuinely improved.
-            previous=json.loads((ARTIFACTS/'vision-manifest.json').read_text())['localization']['metrics']['mean_dice']
-            entry['experimental_enabled']=bool(entry['experimental_enabled'] and evaluation['test']['positive_mean_dice']>previous+.02)
+        if enabled:
+            for old in manifest['models']:
+                if old['image_type']==image_type:old['experimental_enabled']=False
         manifest['models']=[m for m in manifest['models'] if m['model_id']!=entry['model_id']]+[entry]
-        shutil.copy2(weights,ARTIFACTS/weights.name)
+        shutil.copy2(weights,ARTIFACTS/filename)
         evaluations.append((task,evaluation,entry))
         if task!='polyp':
             task_folders={'brain':'Task01_BrainTumour','chest':'Task06_Lung','abdomen':'Task08_HepaticVessel'}
