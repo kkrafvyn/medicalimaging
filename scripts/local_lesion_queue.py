@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import time
+import threading
 from concurrent.futures import ThreadPoolExecutor,as_completed
 from datetime import datetime,timezone
 from pathlib import Path
@@ -23,9 +24,28 @@ def main(args):
     runs=args.runs_root.resolve();root=args.data_root.resolve();runs.mkdir(parents=True,exist_ok=True)
     status_path=runs/'queue-status.json'
     environment={**os.environ,'OPENBLAS_NUM_THREADS':'4','OMP_NUM_THREADS':'4','PYTHONUNBUFFERED':'1'}
+    state={};state_lock=threading.Lock();stop_heartbeat=threading.Event()
+    def write_status():
+        progress={}
+        for task,settings in TASKS.items():
+            folder=root/'msd'/settings['archive']
+            chunks=[p for d in folder.glob('*.parts-*') for p in d.iterdir() if p.is_file() and p.name.isdecimal()]
+            progress[task]={'completed_volume_members':len(list(folder.glob('*.nii.gz'))),
+                            'cached_chunk_bytes':sum(p.stat().st_size for p in chunks),
+                            'index_ready':(folder/'archive-index.json').exists(),'cohort_ready':(folder/'cohort.json').exists()}
+        with state_lock:
+            record={**state,'heartbeat_at':datetime.now(timezone.utc).isoformat(),'data_progress':progress}
+            for destination in [status_path]+([args.status_output] if args.status_output else []):
+                destination.parent.mkdir(parents=True,exist_ok=True)
+                temporary=destination.with_suffix('.partial');temporary.write_text(json.dumps(record,indent=2));temporary.replace(destination)
+    def heartbeat():
+        while not stop_heartbeat.wait(30):
+            try:write_status()
+            except OSError:pass
     def status(stage,**extra):
         record={'stage':stage,'pid':os.getpid(),'updated_at':datetime.now(timezone.utc).isoformat(),'clinical_enabled':False,**extra}
-        temporary=status_path.with_suffix('.partial');temporary.write_text(json.dumps(record,indent=2));temporary.replace(status_path)
+        with state_lock:state.clear();state.update(record)
+        write_status()
         print(json.dumps(record),flush=True)
     def command(arguments,log):
         with log.open('a',encoding='utf-8') as output:
@@ -38,6 +58,12 @@ def main(args):
             raise ValueError('Completed task artifact changed')
         status('training',task=task)
         command([args.python,'-m','training.train_lesion_unet','--task',task,'--data-root',str(root),'--output',str(output),'--epochs',str(args.epochs)],runs/(task+'-training.log'))
+    def acquire(task):
+        for attempt in range(10):
+            try:return acquire_task(task,root/'msd')
+            except (OSError,TimeoutError):
+                if attempt==9:raise
+                print('Resuming interrupted source transfer',task,flush=True);time.sleep(5)
     def publish(tasks):
         if not args.publish:return
         status('publishing',tasks=tasks)
@@ -52,6 +78,7 @@ def main(args):
         if subprocess.run(['git','diff','--cached','--quiet'],cwd=REPO).returncode!=0:
             subprocess.run(['git','commit','-m','Publish evaluated local lesion models: '+', '.join(tasks)],cwd=REPO,check=True)
             subprocess.run(['git','push','origin','main'],cwd=REPO,check=True)
+    heartbeat_thread=threading.Thread(target=heartbeat,daemon=True);heartbeat_thread.start()
     try:
         status('checking_environment')
         for attempt in range(240 if args.wait_for_environment else 1):
@@ -62,7 +89,7 @@ def main(args):
                 if not args.wait_for_environment or attempt==239:raise
                 status('waiting_for_environment',attempt=attempt+1);time.sleep(30)
         with ThreadPoolExecutor(max_workers=3) as pool:
-            futures={task:pool.submit(acquire_task,task,root/'msd') for task in TASKS}
+            futures={task:pool.submit(acquire,task) for task in TASKS}
             try:
                 train_task('polyp');publish(['polyp'])
                 status('waiting_for_annotated_cases',tasks=list(TASKS))
@@ -80,6 +107,8 @@ def main(args):
         status('completed',evaluations={task:json.loads((runs/task/'evaluation.json').read_text()) for task in ('polyp','brain','chest','abdomen')})
     except Exception as error:
         status('blocked',error=str(error));raise
+    finally:
+        stop_heartbeat.set();heartbeat_thread.join(timeout=1)
 
 
 if __name__=='__main__':
@@ -87,4 +116,5 @@ if __name__=='__main__':
     p.add_argument('--data-root',type=Path,required=True);p.add_argument('--runs-root',type=Path,required=True)
     p.add_argument('--epochs',type=int,default=32);p.add_argument('--publish',action='store_true')
     p.add_argument('--wait-for-environment',action='store_true')
+    p.add_argument('--status-output',type=Path)
     main(p.parse_args())
