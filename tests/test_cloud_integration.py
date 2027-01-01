@@ -38,6 +38,27 @@ def test_authenticated_remote_api():
     assert not c.get('/health').json()['clinical_use']
 
 
+def test_authenticated_dashboard_list_and_allowlist():
+    from datetime import datetime,timezone
+    q=Mock()
+    ids=[str(uuid4()) for _ in range(3)]
+    rows=[dict(id=i,model='m@v1',device='cpu',input_key='a'*64,state='queued',
+               attempts=0,max_attempts=3,result_key=None,created_at=datetime.now(timezone.utc).isoformat()) for i in ids]
+    q.list_jobs.return_value=rows
+    client=TestClient(create_app(q,{'m@v1':['cpu']},token='s'*32))
+    assert client.get('/v1/jobs').status_code==401
+    assert client.get('/v1/job-models').status_code==401
+    auth={'Authorization':'Bearer '+'s'*32,'X-Research-Mode':'experimental'}
+    response=client.get('/v1/jobs?limit=2',headers=auth)
+    assert response.status_code==200
+    assert [r['id'] for r in response.json()['jobs']]==ids[:2]
+    assert response.json()['next_cursor']==ids[1]
+    q.list_jobs.assert_called_once_with(3,None)
+    assert client.get('/v1/job-models',headers=auth).json()['models']==[{'id':'m@v1','devices':['cpu']}]
+    assert client.get('/v1/jobs?limit=101',headers=auth).status_code==422
+    assert client.get('/v1/jobs?before=invalid',headers=auth).status_code==422
+
+
 def test_worker_heartbeat_and_lost_lease():
     q=Mock(); q.claim.return_value=(uuid4(),'m','a'*64,uuid4())
     q.renew.return_value=False

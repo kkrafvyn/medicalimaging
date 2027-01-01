@@ -1,5 +1,5 @@
 """Internal research API; deploy behind authenticated private ingress."""
-from fastapi import FastAPI, HTTPException, Depends, Header
+from fastapi import FastAPI, HTTPException, Depends, Header, Query
 from pydantic import BaseModel
 from uuid import UUID
 import re
@@ -22,6 +22,15 @@ def create_app(queue, allowed_models, *, token=None):
     app=FastAPI(title='Research inference queue')
     @app.get('/health')
     def health(): return dict(research_only=True,clinical_use=False)
+    @app.get('/v1/job-models',dependencies=[Depends(authorize)])
+    def models():
+        return dict(models=[dict(id=k,devices=list(v)) for k,v in sorted(allowed_models.items())],
+                    research_only=True,clinical_use=False)
+    @app.get('/v1/jobs',dependencies=[Depends(authorize)])
+    def jobs(limit: int = Query(default=50,ge=1,le=100), before: UUID | None = None):
+        rows=queue.list_jobs(limit+1,before)
+        return dict(jobs=rows[:limit],next_cursor=rows[limit-1]['id'] if len(rows)>limit else None,
+                    research_only=True,clinical_use=False)
     @app.post('/v1/jobs',status_code=202,dependencies=[Depends(authorize)])
     def submit(req: Request):
         if req.model not in allowed_models or req.device not in allowed_models[req.model] or not re.fullmatch(r'[a-f0-9]{64}',req.input_key):

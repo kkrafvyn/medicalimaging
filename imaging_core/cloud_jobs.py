@@ -8,6 +8,7 @@ SCHEMA = '''CREATE TABLE IF NOT EXISTS imaging_cloud_jobs (
  state text NOT NULL DEFAULT 'queued', attempts integer NOT NULL DEFAULT 0,
  max_attempts integer NOT NULL DEFAULT 3, available_at timestamptz NOT NULL DEFAULT now(),
  lease_until timestamptz, token uuid, result_key text,
+ created_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE(model,input_key,device));'''
 
 class CloudJobs:
@@ -15,7 +16,9 @@ class CloudJobs:
     def initialize(self):
         with self.connect() as c:
             c.execute(SCHEMA)
+            c.execute('ALTER TABLE imaging_cloud_jobs ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now()')
             c.execute('CREATE INDEX IF NOT EXISTS imaging_cloud_claim ON imaging_cloud_jobs(device,state,available_at)')
+            c.execute('CREATE INDEX IF NOT EXISTS imaging_cloud_recent ON imaging_cloud_jobs(created_at DESC,id DESC)')
     def submit(self, model, input_key, device):
         if (device not in ('cpu','cuda') or not isinstance(model,str) or not 0<len(model)<=256
                 or not isinstance(input_key,str) or not re.fullmatch('[a-f0-9]{64}',input_key)):
@@ -42,6 +45,22 @@ class CloudJobs:
     def status(self, job):
         with self.connect() as c:
             return c.execute('SELECT state,attempts,result_key FROM imaging_cloud_jobs WHERE id=%s',(job,)).fetchone()
+
+    def list_jobs(self, limit=50, before=None):
+        if not isinstance(limit,int) or isinstance(limit,bool) or not 1<=limit<=101:
+            raise ValueError('Invalid page limit')
+        where=''
+        params=[]
+        if before is not None:
+            before=uuid.UUID(str(before))
+            where='WHERE (created_at,id)<(SELECT created_at,id FROM imaging_cloud_jobs WHERE id=%s)'
+            params.append(before)
+        params.append(limit)
+        with self.connect() as c:
+            rows=c.execute(f'''SELECT id,model,input_key,device,state,attempts,max_attempts,result_key,created_at
+                FROM imaging_cloud_jobs {where} ORDER BY created_at DESC,id DESC LIMIT %s''',params).fetchall()
+        return [dict(id=str(r[0]),model=r[1],input_key=r[2],device=r[3],state=r[4],
+                     attempts=r[5],max_attempts=r[6],result_key=r[7],created_at=r[8].isoformat()) for r in rows]
 
     def renew(self, job, token, seconds=300):
         if not 1 <= seconds <= 3600: raise ValueError('Invalid lease')

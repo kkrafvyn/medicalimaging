@@ -17,3 +17,6 @@ local-runs/
 medicalimaging_phase20_21_combined/
 medicalimaging_phase20_21_combined.zip
 .pytest_cache/
+frontend/local-runs/
+frontend/test-results/
+frontend/playwright-report/

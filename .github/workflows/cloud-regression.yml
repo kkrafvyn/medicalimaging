@@ -1,7 +1,7 @@
 name: Cumulative research platform regression
 on:
   push:
-    branches: [main, feature/phase20-21-integration]
+    branches: [main, feature/phase20-21-integration, feature/research-workspace-ui]
   pull_request:
 permissions:
   contents: read
@@ -29,3 +29,16 @@ jobs:
       - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -r requirements-cloud.txt pytest
       - run: python -m pytest tests -q
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24',cache: npm,cache-dependency-path: frontend/package-lock.json}
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

@@ -5,6 +5,9 @@ integration are documented in [the integration guide](docs/phase20-21-integratio
 Neither Phase 20 nor Phase 21 is declared complete; see the verification record
 and hardware/cloud blockers there. Existing API and frontend workflows are retained.
 
+The [research workspace UI guide](docs/workspace-ui-upgrade.md) covers viewer
+controls, analysis/review states, responsive layouts and authenticated cloud jobs.
+
 A comprehensive deep learning system for **medical image classification, segmentation, and 3D volume analysis** with support for multiple medical imaging domains and the Vesuvius Challenge.
 
 ## Features

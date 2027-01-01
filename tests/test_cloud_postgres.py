@@ -109,3 +109,17 @@ def test_worker_publishes_and_failure_requeues(queue):
     def fail(*args): raise ValueError('Synthetic model failure')
     with pytest.raises(ValueError): CloudWorker(queue,'cpu',fail).run_once()
     assert queue.status(job)==('queued',1,None)
+
+
+def test_dashboard_pagination_and_existing_schema_upgrade(queue):
+    jobs=[queue.submit('model@v1',digit*64,'cpu') for digit in ('1','2','3')]
+    page=queue.list_jobs(2)
+    assert [row['id'] for row in page]==[str(j) for j in reversed(jobs[1:])]
+    older=queue.list_jobs(2,page[-1]['id'])
+    assert [row['id'] for row in older]==[str(jobs[0])]
+    assert all(r['state']=='queued' and r['created_at'] for r in page+older)
+    # Exercise additive migration for the original queue table, not only a fresh schema.
+    with queue.connect() as c:
+        c.execute('ALTER TABLE imaging_cloud_jobs DROP COLUMN created_at CASCADE')
+    queue.initialize()
+    assert len(queue.list_jobs())==3
