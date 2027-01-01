@@ -1,0 +1,7 @@
+# Production runtime files only. Keep test responses and fixtures out of uploads.
+/*
+!public
+!api
+!package.json
+!package-lock.json
+!vercel.json

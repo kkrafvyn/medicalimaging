@@ -1,0 +1,13 @@
+# Only the frontend application belongs in this Vercel deployment.
+/*
+!frontend
+frontend/.vercel
+frontend/.env*
+frontend/node_modules
+frontend/e2e
+frontend/tests
+frontend/test-results
+frontend/playwright-report
+frontend/local-runs
+frontend/dev-server.mjs
+frontend/playwright.config.js
