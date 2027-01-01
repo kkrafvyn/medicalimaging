@@ -1,0 +1,86 @@
+{
+  "research_only": true,
+  "clinical_use": false,
+  "hardware_validation": "real CPU only; no GPU",
+  "input_kind": "synthetic random tensor",
+  "seed": 42,
+  "input_shape": [
+    32,
+    8
+  ],
+  "model": "Linear(8,16), ReLU, Linear(16,3), Sigmoid; random untrained weights",
+  "environment": {
+    "python": "3.11.16",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "packages": {
+      "numpy": "2.4.6",
+      "torch": "2.14.0",
+      "torchvision": "0.29.0",
+      "fastapi": "0.136.3",
+      "onnx": "1.24.0",
+      "onnxruntime": "1.26.0",
+      "psycopg": "3.3.4",
+      "pytest": "9.2.0",
+      "scipy": "1.17.1",
+      "scikit-image": "0.26.0",
+      "nibabel": "5.5.0",
+      "pydicom": "3.0.2",
+      "reportlab": "4.5.1"
+    },
+    "cuda_available": false,
+    "gpu_count": 0
+  },
+  "timings": {
+    "torch_fp32": {
+      "median_ms": 0.04529999569058418,
+      "p95_ms": 0.054999953135848045,
+      "samples": 20,
+      "device": "cpu",
+      "torch_version": "2.14.0+cpu",
+      "cuda_version": null,
+      "input_kind": "caller_supplied"
+    },
+    "torch_linear_int8": {
+      "median_ms": 0.2093999646604061,
+      "p95_ms": 0.23110001347959042,
+      "samples": 20,
+      "device": "cpu",
+      "torch_version": "2.14.0+cpu",
+      "cuda_version": null,
+      "input_kind": "caller_supplied"
+    },
+    "onnx_cpu": {
+      "median_ms": 0.0635999022051692,
+      "p95_ms": 0.14389993157237768,
+      "samples": 20,
+      "device": "cpu",
+      "torch_version": "2.14.0+cpu",
+      "cuda_version": null,
+      "input_kind": "caller_supplied"
+    }
+  },
+  "qualification_policy": {
+    "atol": 0.01,
+    "rtol": 0.01,
+    "min_dice": 0.99,
+    "threshold": 0.5
+  },
+  "parity": {
+    "torch_linear_int8": {
+      "passed": true,
+      "samples": 1,
+      "worst_dice": 1.0,
+      "max_absolute_error": 0.002782464027404785
+    },
+    "onnx_cpu": {
+      "passed": true,
+      "samples": 1,
+      "worst_dice": 1.0,
+      "max_absolute_error": 5.960464477539063e-08
+    }
+  },
+  "limitations": [
+    "Synthetic numerical demonstration only; no medical efficacy evidence.",
+    "Timings apply only to this tiny CPU fixture; no GPU or production throughput claim."
+  ]
+}

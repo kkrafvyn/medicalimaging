@@ -1,0 +1,9 @@
+FROM pytorch/pytorch:2.6.0-cuda12.4-cudnn9-runtime
+WORKDIR /app
+COPY requirements-cloud.txt /app/requirements.txt
+RUN sed '/^onnxruntime[>=]/d' /app/requirements.txt > /app/requirements-gpu.txt \
+    && pip install --no-cache-dir -r /app/requirements-gpu.txt 'onnxruntime-gpu>=1.20,<2'
+COPY imaging_core /app/imaging_core
+USER 65532:65532
+ENV PORT=8080
+CMD ["python","-m","imaging_core.cloud_service","worker"]

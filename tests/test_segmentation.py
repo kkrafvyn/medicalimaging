@@ -51,7 +51,20 @@ class SegmentationTests(unittest.TestCase):
                 writer.writeheader()
                 writer.writerows(rows)
             output=root/"trained"
-            history=train(dict(research_only=True,class_ids=["background","synthetic_cube"],
+            # This receipt is a synthetic test fixture only. Exercise the current
+            # readiness gate rather than bypassing it or approving real data.
+            import hashlib,json
+            reviewed=root/'synthetic-review.json'
+            reviewed.write_text(json.dumps({'datasets':[dict(
+                dataset_id='synthetic-test-only',task='segmentation',
+                class_ids=['background','synthetic_cube'],training_enabled=True,
+                annotations_verified=True,license_reviewed=True,
+                patient_split_verified=True,clinical_reviewed=True,
+                review_reference='synthetic unit test; no medical validation',
+                manifest_sha256=hashlib.sha256(manifest.read_bytes()).hexdigest())]}))
+            history=train(dict(research_only=True,task='segmentation',
+                reviewed_registry=str(reviewed),dataset_id='synthetic-test-only',
+                class_ids=["background","synthetic_cube"],
                 manifest=str(manifest),root=str(root),output=str(output),widths=[4,8],
                 epochs=1,patience=1,device="cpu"))
             self.assertEqual(len(history),1)

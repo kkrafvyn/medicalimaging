@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .venv/
+.venv-cloud/
 node_modules/
 .vercel/
 .env*
@@ -13,3 +14,6 @@ local-runs/
 *.onnx
 !api/artifacts/*.npz
 !api/artifacts/*.onnx
+medicalimaging_phase20_21_combined/
+medicalimaging_phase20_21_combined.zip
+.pytest_cache/

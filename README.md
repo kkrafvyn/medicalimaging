@@ -1,5 +1,10 @@
 # Medical Imaging & Vesuvius Challenge
 
+The cumulative Phase 8–21 research modules and the Phase 20/21 cloud/optimization
+integration are documented in [the integration guide](docs/phase20-21-integration.md).
+Neither Phase 20 nor Phase 21 is declared complete; see the verification record
+and hardware/cloud blockers there. Existing API and frontend workflows are retained.
+
 A comprehensive deep learning system for **medical image classification, segmentation, and 3D volume analysis** with support for multiple medical imaging domains and the Vesuvius Challenge.
 
 ## Features

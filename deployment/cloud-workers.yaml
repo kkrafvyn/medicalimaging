@@ -1,0 +1,69 @@
+# Candidate GKE deployment. Render with real image/config/secret names before use.
+# Requires NVIDIA device plugin, KEDA, GPU node pool autoscaling and Workload Identity.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: imaging-gpu-worker
+spec:
+  replicas: 0
+  selector:
+    matchLabels: {app: imaging-gpu-worker}
+  template:
+    metadata:
+      labels: {app: imaging-gpu-worker}
+    spec:
+      serviceAccountName: imaging-research
+      terminationGracePeriodSeconds: 360
+      nodeSelector:
+        cloud.google.com/gke-accelerator: nvidia-tesla-t4
+      containers:
+        - name: worker
+          image: imaging-research-gpu:verified
+          command: [python, -m, imaging_core.cloud_service, worker]
+          env:
+            - name: WORKER_DEVICE
+              value: cuda
+            - name: MODEL_MANIFEST
+              value: /config/models.json
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: imaging-cloud, key: database-url}
+            - name: RESEARCH_BUCKET
+              valueFrom:
+                configMapKeyRef: {name: imaging-cloud, key: bucket}
+          volumeMounts:
+            - {name: models, mountPath: /config, readOnly: true}
+          resources:
+            requests: {cpu: '1', memory: 2Gi}
+            limits: {cpu: '4', memory: 8Gi, nvidia.com/gpu: '1'}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: models
+          configMap: {name: imaging-models}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: imaging-gpu-jobs
+spec:
+  scaleTargetRef: {name: imaging-gpu-worker}
+  pollingInterval: 15
+  cooldownPeriod: 360
+  minReplicaCount: 0
+  maxReplicaCount: 4
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 360
+  triggers:
+    - type: postgresql
+      metadata:
+        connectionFromEnv: DATABASE_URL
+        targetQueryValue: '1'
+        query: >-
+          SELECT count(*) FROM imaging_cloud_jobs WHERE device='cuda'
+          AND ((state='queued' AND attempts<max_attempts AND available_at<=now())
+          OR state='running')

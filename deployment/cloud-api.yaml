@@ -1,0 +1,50 @@
+# Private ClusterIP API candidate. No public ingress is created.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: imaging-cloud-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: imaging-cloud-api}
+  template:
+    metadata:
+      labels: {app: imaging-cloud-api}
+    spec:
+      containers:
+        - name: api
+          image: imaging-research-cpu:verified
+          ports: [{containerPort: 8080}]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: imaging-cloud, key: database-url}
+            - name: CLOUD_API_TOKEN
+              valueFrom:
+                secretKeyRef: {name: imaging-cloud, key: api-token}
+            - name: MODEL_MANIFEST
+              value: /config/models.json
+          volumeMounts:
+            - {name: models, mountPath: /config, readOnly: true}
+          readinessProbe:
+            httpGet: {path: /health, port: 8080}
+          livenessProbe:
+            httpGet: {path: /health, port: 8080}
+          resources:
+            requests: {cpu: '100m', memory: 256Mi}
+            limits: {cpu: '1', memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: models
+          configMap: {name: imaging-models}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: imaging-cloud-api
+spec:
+  type: ClusterIP
+  selector: {app: imaging-cloud-api}
+  ports: [{port: 8080, targetPort: 8080}]
