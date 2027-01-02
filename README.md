@@ -8,6 +8,10 @@ and hardware/cloud blockers there. Existing API and frontend workflows are retai
 The [research workspace UI guide](docs/workspace-ui-upgrade.md) covers viewer
 controls, analysis/review states, responsive layouts and authenticated cloud jobs.
 
+The [live GPU jobs status](docs/live-gpu-jobs.md) records the existing Neon
+scheduler, real-model CPU verification, GPU qualification tooling and the
+unresolved Google Cloud billing and hardware validation gates.
+
 A comprehensive deep learning system for **medical image classification, segmentation, and 3D volume analysis** with support for multiple medical imaging domains and the Vesuvius Challenge.
 
 ## Features

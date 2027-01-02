@@ -1,7 +1,7 @@
 name: Cumulative research platform regression
 on:
   push:
-    branches: [main, feature/phase20-21-integration, feature/research-workspace-ui]
+    branches: [main, feature/phase20-21-integration, feature/research-workspace-ui, feature/live-gpu-jobs]
   pull_request:
 permissions:
   contents: read
